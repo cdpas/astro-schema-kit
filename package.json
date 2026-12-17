@@ -11,11 +11,14 @@
   "homepage": "https://github.com/cdpas/astro-schema-kit",
   "keywords": [
     "astro",
+    "astro-integration",
+    "withastro",
     "json-ld",
     "structured-data",
     "schema-org",
     "rich-results",
-    "seo"
+    "seo",
+    "tooling"
   ],
   "files": [
     "bin",
@@ -41,5 +44,12 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "^7.0.2"
+  },
+  "exports": {
+    "./astro": {
+      "types": "./dist/src/astro.d.ts",
+      "default": "./dist/src/astro.js"
+    },
+    "./package.json": "./package.json"
   }
 }

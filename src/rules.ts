@@ -42,6 +42,9 @@ export const RETIRED: Record<string, { since: string; doc: string }> = {
 const ORG_TYPES = new Set(["Organization", "Corporation", "OnlineBusiness", "OnlineStore", "NGO", "EducationalOrganization", "NewsMediaOrganization", "MedicalOrganization", "SportsOrganization", "Airline", "GovernmentOrganization", "PerformingGroup", "ResearchOrganization", "Project"]);
 const LOCAL_TYPES = new Set(["LocalBusiness", "Store", "Restaurant", "FoodEstablishment", "CafeOrCoffeeShop", "Bakery", "BarOrPub", "Hotel", "LodgingBusiness", "Dentist", "MedicalBusiness", "Pharmacy", "AutomotiveBusiness", "AutoRepair", "HealthAndBeautyBusiness", "HairSalon", "BeautySalon", "DaySpa", "ProfessionalService", "LegalService", "Attorney", "RealEstateAgent", "TravelAgency", "HomeAndConstructionBusiness", "Electrician", "Plumber", "SportsActivityLocation", "ExerciseGym", "EntertainmentBusiness", "FinancialService", "JewelryStore", "ClothingStore", "ElectronicsStore", "FurnitureStore", "HardwareStore", "BookStore", "GroceryStore", "ShoeStore", "SportingGoodsStore", "ToyStore", "DepartmentStore", "ComputerStore", "MobilePhoneStore", "OutletStore", "PetStore", "Florist", "GardenStore", "HobbyShop", "HomeGoodsStore", "LiquorStore", "MensClothingStore", "MusicStore", "OfficeEquipmentStore", "TireShop", "WholesaleStore", "ConvenienceStore", "BikeStore", "AutoPartsStore", "MovieRentalStore", "PawnShop", "Optician"]);
 
+/** Organization, its subtypes and every LocalBusiness type we know. */
+export const isOrgType = (t: string) => ORG_TYPES.has(t) || LOCAL_TYPES.has(t);
+
 const AVAILABILITY = new Set(["BackOrder", "Discontinued", "InStock", "InStoreOnly", "LimitedAvailability", "OnlineOnly", "OutOfStock", "PreOrder", "PreSale", "SoldOut", "MadeToOrder", "Reserved"]);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
