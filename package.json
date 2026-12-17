@@ -1,0 +1,11 @@
+{
+  "name": "astro-schema-kit",
+  "version": "0.0.1",
+  "description": "Structured data (JSON-LD) for Astro: define once, draft from your pages, check against Google's rich-result rules on every build. In development.",
+  "license": "MIT",
+  "author": "cdpas",
+  "repository": { "type": "git", "url": "git+https://github.com/cdpas/astro-schema-kit.git" },
+  "homepage": "https://github.com/cdpas/astro-schema-kit",
+  "keywords": ["astro", "json-ld", "structured-data", "schema-org", "rich-results", "seo"],
+  "files": ["README.md", "LICENSE"]
+}
