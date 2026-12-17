@@ -1,0 +1,121 @@
+// init: drafts schema.config.json from a built site. Only what the pages show; the rest is left for you.
+import { readFileSync } from "node:fs";
+import { relative } from "node:path";
+import { pagePath, walk } from "./check.js";
+import type { Item, SchemaConfig } from "./config.js";
+import { extractBlocks, nodesOf } from "./extract.js";
+import { titleOf } from "./graph.js";
+import { isOrgType } from "./rules.js";
+
+const SOCIAL = /^https?:\/\/(www\.)?(facebook\.com|instagram\.com|x\.com|twitter\.com|linkedin\.com|youtube\.com|tiktok\.com|pinterest\.[a-z.]+|threads\.net|bsky\.app|github\.com|mastodon\.social)\/[^"'\s?#]+/i;
+const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
+
+function meta(html: string, key: string): string | undefined {
+  for (const m of html.matchAll(/<meta\b([^>]*)>/gi)) {
+    const a = m[1] ?? "";
+    const k = /\b(?:property|name|itemprop)\s*=\s*["']?([^"'\s>]+)/i.exec(a)?.[1];
+    if (k?.toLowerCase() === key.toLowerCase()) {
+      const c = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(a);
+      const v = c?.[1] ?? c?.[2] ?? c?.[3];
+      if (v) return decode(v);
+    }
+  }
+  return undefined;
+}
+
+const abs = (u: string, site: string) => (/^https?:\/\//i.test(u) ? u : u.startsWith("//") ? "https:" + u : site.replace(/\/$/, "") + (u.startsWith("/") ? u : "/" + u));
+
+function logoOf(html: string, site: string): string | undefined {
+  // an <img> that says it is the logo, else the biggest declared icon
+  for (const m of html.matchAll(/<img\b([^>]*)>/gi)) {
+    const a = m[1] ?? "";
+    if (/logo/i.test(a)) {
+      const src = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(a);
+      const v = src?.[1] ?? src?.[2] ?? src?.[3];
+      if (v && !v.startsWith("data:")) return abs(decode(v), site);
+    }
+  }
+  let best: { href: string; size: number } | undefined;
+  for (const m of html.matchAll(/<link\b([^>]*)>/gi)) {
+    const a = m[1] ?? "";
+    if (!/\brel\s*=\s*["']?[^"'>]*(icon|apple-touch-icon)/i.test(a)) continue;
+    const href = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(a);
+    const h = href?.[1] ?? href?.[2] ?? href?.[3];
+    if (!h || h.startsWith("data:") || /\.ico(\?|$)/i.test(h)) continue;
+    const size = Number(/\bsizes\s*=\s*["']?(\d+)x/i.exec(a)?.[1] ?? (/apple-touch-icon/i.test(a) ? 180 : 0));
+    if (!best || size > best.size) best = { href: decode(h), size };
+  }
+  return best ? abs(best.href, site) : undefined;
+}
+
+/** A price as Google wants it: "1234.50". Understands "1.234,50", "1,234.50", "390". */
+export function normalisePrice(text: string): string | undefined {
+  const t = text.replace(/\s/g, "");
+  if (!/^\d[\d.,]*$/.test(t)) return undefined;
+  const lastSep = Math.max(t.lastIndexOf("."), t.lastIndexOf(","));
+  if (lastSep >= 0 && [1, 2].includes(t.length - lastSep - 1)) return t.slice(0, lastSep).replace(/[.,]/g, "") + "." + t.slice(lastSep + 1);
+  return t.replace(/[.,]/g, "");
+}
+
+export interface InitReport {
+  config: SchemaConfig;
+  notes: string[];
+}
+
+export function draft(dir: string, site: string): InitReport {
+  const notes: string[] = [];
+  const files = walk(dir);
+  const pages = files.map((f) => ({ path: pagePath(relative(dir, f)), html: readFileSync(f, "utf8") }));
+  const home = pages.find((p) => p.path === "/");
+  const cfg: SchemaConfig = {};
+
+  // Organization: what the site already declares, else the visible facts
+  const handOrg = pages.flatMap((p) => nodesOf(extractBlocks(p.html))).find((n) => n.types.some(isOrgType));
+  if (handOrg) {
+    const { "@context": _c, "@id": _i, ...org } = handOrg.node;
+    cfg.organization = org;
+    notes.push(`organization: copied from the ${handOrg.types[0]} your pages already have. Remove that block from the page so it is not there twice.`);
+  } else if (home) {
+    const name = meta(home.html, "og:site_name") ?? titleOf(home.html)?.split(/\s[-–—|:·]\s/)[0];
+    const org: Item = { "@type": "Organization" };
+    if (name) org["name"] = name;
+    const logo = logoOf(home.html, site);
+    if (logo) org["logo"] = logo;
+    const social = [...new Set([...home.html.matchAll(/href\s*=\s*["']([^"']+)["']/gi)].map((m) => decode(m[1]!)).filter((u) => SOCIAL.test(u) && !/\/(sharer|share|intent)\b/i.test(u)))];
+    if (social.length) org["sameAs"] = social;
+    cfg.organization = org;
+    notes.push(`organization: drafted from the home page (${Object.keys(org).filter((k) => k !== "@type").join(", ") || "nothing found"}). Check the name and logo; a shop can use "OnlineStore", a shop with an address "Store" or "LocalBusiness" with "address".`);
+  }
+  const siteName = (cfg.organization?.["name"] as string | undefined) ?? (home ? meta(home.html, "og:site_name") : undefined);
+  if (siteName) cfg.website = { name: siteName };
+  cfg.breadcrumbs = true;
+
+  // Products: pages that say so (og:type product, product:price meta tags) and are not already marked up
+  const products: Record<string, Item[]> = {};
+  const noPrice: string[] = [];
+  for (const p of pages) {
+    const hand = nodesOf(extractBlocks(p.html)).some((n) => n.types.includes("Product"));
+    const ogType = meta(p.html, "og:type")?.toLowerCase();
+    const amount = meta(p.html, "product:price:amount") ?? meta(p.html, "og:price:amount");
+    const currency = meta(p.html, "product:price:currency") ?? meta(p.html, "og:price:currency");
+    if (hand || !(ogType === "product" || ogType === "og:product" || amount)) continue;
+    const name = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(p.html)?.[1]?.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() || meta(p.html, "og:title");
+    const image = meta(p.html, "og:image");
+    const price = amount ? normalisePrice(amount) : undefined;
+    if (!price || !currency) { noPrice.push(p.path); continue; }
+    const item: Item = { "@type": "Product", name: name ? decode(name) : p.path };
+    if (image) item["image"] = abs(image, site);
+    const desc = meta(p.html, "og:description") ?? meta(p.html, "description");
+    if (desc) item["description"] = desc;
+    item["offers"] = { "@type": "Offer", price, priceCurrency: currency.toUpperCase(), availability: "https://schema.org/InStock" };
+    products[p.path] = [item];
+  }
+  if (Object.keys(products).length) {
+    cfg.pages = products;
+    notes.push(`products: drafted ${Object.keys(products).length} from the price tags of their pages. Check availability (set to InStock).`);
+  }
+  if (noPrice.length) notes.push(`products without a price tag on the page, not drafted: ${noPrice.join(", ")}. Add them under "pages" by hand.`);
+  const handProducts = pages.filter((p) => nodesOf(extractBlocks(p.html)).some((n) => n.types.includes("Product"))).map((p) => p.path);
+  if (handProducts.length) notes.push(`products already marked up on their pages (kept as they are, and checked): ${handProducts.join(", ")}`);
+  return { config: cfg, notes };
+}
