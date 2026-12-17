@@ -4,8 +4,42 @@
   "description": "Structured data (JSON-LD) for Astro: define once, draft from your pages, check against Google's rich-result rules on every build. In development.",
   "license": "MIT",
   "author": "cdpas",
-  "repository": { "type": "git", "url": "git+https://github.com/cdpas/astro-schema-kit.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cdpas/astro-schema-kit.git"
+  },
   "homepage": "https://github.com/cdpas/astro-schema-kit",
-  "keywords": ["astro", "json-ld", "structured-data", "schema-org", "rich-results", "seo"],
-  "files": ["README.md", "LICENSE"]
+  "keywords": [
+    "astro",
+    "json-ld",
+    "structured-data",
+    "schema-org",
+    "rich-results",
+    "seo"
+  ],
+  "files": [
+    "bin",
+    "dist/src",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "bin": {
+    "astro-schema-kit": "bin/astro-schema-kit.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "pretest": "tsc",
+    "test": "node --test dist/test/*.test.js",
+    "prepublishOnly": "npm test",
+    "prepare": "tsc"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  }
 }
