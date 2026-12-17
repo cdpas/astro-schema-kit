@@ -30,7 +30,7 @@ One tool for the whole loop, at build time:
 | **Draft from your site** | `npx astro-schema-kit init` reads your built pages and drafts what's missing: product name, price and images from product pages, headline and dates from articles, breadcrumbs from your URLs. You review the draft. Nothing is invented. |
 | **Add per page** | Pages add their own data in frontmatter or content collections, or with a small typed helper in a component. astro-schema-kit merges everything into one clean graph per page. |
 | **Inject** | The JSON-LD goes into every page's head. One line in `astro.config.mjs`. |
-| **Check** | Every page is checked against Google's rich-result rules. Errors stop the build, warnings are listed. The same check runs in CI as a GitHub Action. |
+| **Check** | Every page is checked against Google's rich-result rules. Errors stop the build, warnings are listed. The same check runs in CI as part of your normal build. |
 
 ## Before and after
 
