@@ -13,8 +13,11 @@ export interface SchemaConfig {
   organization?: Item;
   /** The site name Google shows: { "name": "...", "alternateName": "..." }. */
   website?: Item;
-  /** Breadcrumbs from the URL path on every page but the home page (default true). */
-  breadcrumbs?: boolean | { home?: string };
+  /**
+   * Breadcrumbs from the URL path on every page but the home page (default true).
+   * home: the first crumb's name ("Home"), or one per breadcrumb root: { "/": "Home", "/it/": "Home page" }.
+   */
+  breadcrumbs?: boolean | { home?: string | Record<string, string> };
   /** Items for single pages, by path: { "/shop/field-watch/": [{ "@type": "Product", ... }] }. */
   pages?: Record<string, Item[]>;
 }

@@ -26,48 +26,106 @@ export function shortTitle(title: string, siteName?: string): string {
   return t || title;
 }
 
-const join = (site: string, path: string) => site.replace(/\/$/, "") + path;
+/** How this site writes its URLs (from astro.config: base, trailingSlash, build.format, i18n). */
+export interface UrlStyle {
+  /** Astro's base, e.g. "/docs". */
+  base?: string;
+  /** false when URLs have no trailing slash (trailingSlash "never" or build.format "file"). */
+  slash?: boolean;
+  /** Language folders that start their own breadcrumbs, e.g. ["it", "el"]. */
+  locales?: string[];
+}
 
-export interface PageInfo { path: string; title?: string }
+/** "/shop/a/index.html", "/shop/a/", "/shop/a.html", "/shop/a" -> "/shop/a"; the home page is "/". */
+export function routeOf(path: string): string {
+  let r = ("/" + path.trim()).replace(/\/{2,}/g, "/").replace(/\/index\.html?$/i, "/").replace(/\.html?$/i, "").split(/[?#]/)[0]!;
+  if (r.length > 1) r = r.replace(/\/+$/, "");
+  return r || "/";
+}
+
+/** The full URL of a route on this site. */
+export function urlFor(site: string, route: string, style: UrlStyle = {}): string {
+  const base = (style.base ?? "").replace(/^\/*/, "/").replace(/\/+$/, "");
+  const origin = site.replace(/\/+$/, "");
+  if (route === "/") return origin + base + (base && style.slash === false ? "" : "/");
+  return origin + base + route + (style.slash === false ? "" : "/");
+}
+
+export interface PageInfo { route: string; title?: string; canonical?: string }
+
+function homesOf(cfg: SchemaConfig, style: UrlStyle): Map<string, string | undefined> {
+  // breadcrumb roots: "/" plus language folders, by route, with a name when given
+  const homes = new Map<string, string | undefined>([["/", undefined]]);
+  for (const l of style.locales ?? []) homes.set(routeOf(l), undefined);
+  const home = typeof cfg.breadcrumbs === "object" ? cfg.breadcrumbs.home : undefined;
+  if (typeof home === "string") homes.set("/", home);
+  else if (home) for (const [k, v] of Object.entries(home)) homes.set(routeOf(k), v);
+  return homes;
+}
 
 /** The items astro-schema-kit adds to one page. */
-export function itemsFor(path: string, cfg: SchemaConfig, site: string, pages: Map<string, PageInfo>): Item[] {
+export function itemsFor(route: string, cfg: SchemaConfig, site: string, pages: Map<string, PageInfo>, style: UrlStyle = {}): Item[] {
   const items: Item[] = [];
-  const orgId = join(site, "/#organization");
+  const url = (r: string) => pages.get(r)?.canonical ?? urlFor(site, r, style);
+  const home = urlFor(site, "/", style);
+  const orgId = home.replace(/\/?$/, "/") + "#organization";
   const siteName = (cfg.website?.["name"] as string | undefined) ?? (cfg.organization?.["name"] as string | undefined);
-  const org: Item | undefined = cfg.organization ? { "@type": "Organization", ...cfg.organization, "@id": orgId, url: cfg.organization["url"] ?? join(site, "/") } : undefined;
-  if (path === "/") {
+  const org: Item | undefined = cfg.organization ? { "@type": "Organization", ...absoluteImages({ ...cfg.organization }, site), "@id": orgId, url: cfg.organization["url"] ?? home } : undefined;
+  if (route === "/") {
     if (org) items.push(org);
-    if (cfg.website || siteName)
-      items.push({ "@type": "WebSite", name: siteName, ...cfg.website, "@id": join(site, "/#website"), url: join(site, "/"), ...(org ? { publisher: { "@id": orgId } } : {}) });
+    // Google takes site names only from a domain's home page, not from a folder (base)
+    if ((cfg.website || siteName) && !style.base)
+      items.push({ "@type": "WebSite", name: siteName, ...cfg.website, "@id": home.replace(/\/?$/, "/") + "#website", url: home, ...(org ? { publisher: { "@id": orgId } } : {}) });
   }
-  const crumbs = cfg.breadcrumbs ?? true;
-  if (crumbs && path !== "/") {
-    const home = (typeof crumbs === "object" && crumbs.home) || "Home";
-    const segs = path.split("/").filter(Boolean);
-    const list: { name: string; item: string }[] = [{ name: home, item: join(site, "/") }];
+  const homes = homesOf(cfg, style);
+  if ((cfg.breadcrumbs ?? true) && !homes.has(route)) {
+    // the deepest breadcrumb root this page is under ("/it" for "/it/negozio"), if that page exists
+    const root = [...homes.keys()].filter((h) => h === "/" || (route.startsWith(h + "/") && pages.has(h))).sort((a, b) => b.length - a.length)[0]!;
+    const rootName = homes.get(root) ?? (root === "/" ? "Home" : shortTitle(pages.get(root)?.title ?? root.slice(1), siteName));
+    const list: { name: string; item: string }[] = [{ name: rootName, item: url(root) }];
+    const segs = route.slice(root === "/" ? 1 : root.length + 1).split("/").filter(Boolean);
     for (let i = 0; i < segs.length; i++) {
-      const p = "/" + segs.slice(0, i + 1).join("/") + (i === segs.length - 1 && /\.html?$/.test(segs[i]!) ? "" : "/");
-      const info = pages.get(p);
+      const r = (root === "/" ? "" : root) + "/" + segs.slice(0, i + 1).join("/");
+      const info = pages.get(r);
       if (!info) continue; // folders without a page of their own are skipped
-      list.push({ name: shortTitle(info.title ?? segs[i]!, siteName), item: join(site, p) });
+      list.push({ name: shortTitle(info.title ?? segs[i]!, siteName), item: url(r) });
     }
     if (list.length >= 2)
       items.push({
         "@type": "BreadcrumbList",
-        "@id": join(site, path) + "#breadcrumb",
+        "@id": url(route) + "#breadcrumb",
         itemListElement: list.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, ...(i < list.length - 1 ? { item: c.item } : {}) })),
       });
   }
-  for (const it of cfg.pages?.[path] ?? []) {
+  for (const it of pageItems(cfg).get(route) ?? []) {
     const types = [it["@type"]].flat();
-    const out: Item = { ...it };
+    const out: Item = absoluteImages({ ...it }, site);
     // Products made by this organization: brand from the organization's name unless given
     if (types.includes("Product") && org && out["brand"] === undefined && org["name"]) out["brand"] = { "@type": "Brand", name: org["name"] };
-    if (types.includes("Product") && out["url"] === undefined) out["url"] = join(site, path);
+    if (types.includes("Product") && out["url"] === undefined) out["url"] = url(route);
     items.push(out);
   }
   return items;
+}
+
+/** "/img/a.jpg" in schema.config.json becomes "https://site/img/a.jpg": Google needs full URLs. */
+function absoluteImages(it: Item, site: string): Item {
+  const abs = (v: unknown): unknown =>
+    typeof v === "string" && v.startsWith("/") && !v.startsWith("//") ? site.replace(/\/+$/, "") + v
+      : Array.isArray(v) ? v.map(abs) : v;
+  for (const k of ["image", "logo"]) if (it[k] !== undefined) it[k] = abs(it[k]);
+  return it;
+}
+
+/** cfg.pages by route, so "/shop/a", "/shop/a/" and "/shop/a.html" all match. */
+const pageItemsCache = new WeakMap<SchemaConfig, Map<string, Item[]>>();
+export function pageItems(cfg: SchemaConfig): Map<string, Item[]> {
+  const cached = pageItemsCache.get(cfg);
+  if (cached) return cached;
+  const m = new Map<string, Item[]>();
+  pageItemsCache.set(cfg, m);
+  for (const [k, v] of Object.entries(cfg.pages ?? {})) m.set(routeOf(k), [...(m.get(routeOf(k)) ?? []), ...(Array.isArray(v) ? v : [v as Item])]);
+  return m;
 }
 
 /** Types already written by hand on the page: astro-schema-kit does not add a second one. */
@@ -87,33 +145,44 @@ export function inject(html: string, items: Item[]): { html: string; added: stri
   });
   // Our previous block (a rebuild of an already processed file) is replaced
   html = html.replace(new RegExp(`\\s*<script[^>]*${MARK}[^>]*>[\\s\\S]*?</script>`, "gi"), "");
-  if (!keep.length) return { html, added: [], skipped };
+  // no </head>: an HTML fragment (e.g. a partial for htmx), not a page; left as it is
+  if (!keep.length || !/<\/head>/i.test(html)) return { html, added: [], skipped };
   const json = JSON.stringify({ "@context": "https://schema.org", "@graph": keep }).replace(/</g, "\\u003c");
   const tag = `<script type="application/ld+json" ${MARK}>${json}</script>`;
-  const out = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${tag}</head>`) : tag + html;
+  const out = html.replace(/<\/head>/i, (m) => tag + m);
   return { html: out, added: keep.map((it) => String([it["@type"]].flat()[0])), skipped };
 }
 
 export interface GenerateResult { page: string; added: string[]; skipped: string[] }
 
-/** Adds the graph to every HTML page of a built site. */
-export function generateSite(dir: string, cfg: SchemaConfig, site: string): GenerateResult[] {
+const isRedirect = (html: string) => /<meta[^>]+http-equiv=["']?refresh/i.test(html);
+
+function canonicalOf(html: string, site: string): string | undefined {
+  const tag = /<link\b[^>]*rel=["']?canonical["']?[^>]*>/i.exec(html)?.[0];
+  const href = tag && /href=["']?([^"'\s>]+)/i.exec(tag)?.[1];
+  return href && href.startsWith(site.replace(/\/+$/, "") + "/") ? href.replace(/&amp;/g, "&") : undefined;
+}
+
+/** Adds the graph to every HTML page of a built site. `unknown` lists schema.config.json pages that were not built. */
+export function generateSite(dir: string, cfg: SchemaConfig, site: string, style: UrlStyle = {}): GenerateResult[] & { unknown?: string[] } {
   const files = walk(dir);
   const pages = new Map<string, PageInfo>();
   const html = new Map<string, string>();
   for (const f of files) {
     const h = readFileSync(f, "utf8");
-    const p = pagePath(relative(dir, f));
     html.set(f, h);
-    pages.set(p, { path: p, title: titleOf(h) });
+    if (isRedirect(h)) continue;
+    const r = routeOf(pagePath(relative(dir, f)));
+    pages.set(r, { route: r, title: titleOf(h), canonical: canonicalOf(h, site) });
   }
-  const results: GenerateResult[] = [];
+  const results: GenerateResult[] & { unknown?: string[] } = [];
   for (const f of files) {
-    const p = pagePath(relative(dir, f));
-    if (/^\/404(\.html|\/)?$/.test(p) || /^\/500(\.html|\/)?$/.test(p)) continue;
-    const r = inject(html.get(f)!, itemsFor(p, cfg, site, pages));
-    if (r.added.length || r.html !== html.get(f)) writeFileSync(f, r.html);
-    results.push({ page: p, added: r.added, skipped: r.skipped });
+    const r = routeOf(pagePath(relative(dir, f)));
+    if (/^\/(404|500)$/.test(r) || isRedirect(html.get(f)!)) continue;
+    const out = inject(html.get(f)!, itemsFor(r, cfg, site, pages, style));
+    if (out.html !== html.get(f)) writeFileSync(f, out.html);
+    results.push({ page: pagePath(relative(dir, f)), added: out.added, skipped: out.skipped });
   }
+  results.unknown = [...pageItems(cfg).keys()].filter((k) => !pages.has(k));
   return results;
 }

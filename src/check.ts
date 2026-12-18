@@ -33,6 +33,8 @@ export function pagePath(rel: string): string {
 export interface CheckOptions {
   /** Site origin, e.g. "https://example.com": images on it are read from the build folder. */
   site?: string;
+  /** Astro's base, e.g. "/docs": stripped from URLs before looking for files in the build folder. */
+  base?: string;
 }
 
 export function checkHtml(html: string, page: string, dir: string, opts: CheckOptions = {}): PageResult {
@@ -47,6 +49,8 @@ export function checkHtml(html: string, page: string, dir: string, opts: CheckOp
     if (u.startsWith("/") && !u.startsWith("//")) path = u;
     else if (opts.site && u.startsWith(opts.site.replace(/\/$/, "") + "/")) path = u.slice(opts.site.replace(/\/$/, "").length);
     if (!path) return undefined;
+    const base = (opts.base ?? "").replace(/\/+$/, "");
+    if (base && base !== "/" && (path === base || path.startsWith(base + "/"))) path = path.slice(base.length) || "/";
     try { return join(dir, decodeURIComponent(path.split(/[?#]/)[0]!)); } catch { return undefined; }
   };
   const isFile = (f: string) => existsSync(f) && statSync(f).isFile();
@@ -71,7 +75,7 @@ export function checkHtml(html: string, page: string, dir: string, opts: CheckOp
 export function checkSite(dir: string, opts: CheckOptions = {}): PageResult[] {
   const results = walk(dir).map((f) => checkHtml(readFileSync(f, "utf8"), pagePath(relative(dir, f)), dir, opts));
   const home = results.find((r) => r.page === "/");
-  if (home && !home.types.includes("WebSite"))
+  if (home && !home.types.includes("WebSite") && !(opts.base && opts.base !== "/"))
     home.issues.push({ severity: "warning", type: "WebSite", message: "The home page has no WebSite item, so Google picks the site name on its own", doc: DOCS.siteNames });
   return results.sort((a, b) => a.page.localeCompare(b.page));
 }
