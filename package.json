@@ -1,7 +1,7 @@
 {
   "name": "astro-schema-kit",
   "version": "0.1.0",
-  "description": "Structured data (JSON-LD) for Astro: define once, draft from your pages, check against Google's rich-result rules on every build. In development.",
+  "description": "Structured data (JSON-LD) for Astro: written once, drafted from your pages, added at build time and checked against Google rich-result rules. Zero dependencies.",
   "license": "MIT",
   "author": "cdpas",
   "repository": {
@@ -51,5 +51,8 @@
       "default": "./dist/src/astro.js"
     },
     "./package.json": "./package.json"
+  },
+  "bugs": {
+    "url": "https://github.com/cdpas/astro-schema-kit/issues"
   }
 }
