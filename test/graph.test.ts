@@ -82,6 +82,7 @@ test("whole site: generate, then the check passes", () => {
     writeFileSync(join(dir, p, "index.html"), html(t));
   }
   writeFileSync(join(dir, "404.html"), html("Not found"));
+  for (const f of ["logo.png", "w.jpg"]) writeFileSync(join(dir, f), "");
   const res = generateSite(dir, cfg, site);
   assert.deepEqual(res.find((r) => r.page === "/")!.added, ["OnlineStore", "WebSite"]);
   assert.deepEqual(res.find((r) => r.page === "/shop/field-watch/")!.added, ["BreadcrumbList", "Product"]);
@@ -97,6 +98,7 @@ test("Astro integration: adds the graph, then checks; stops the build on errors 
   mkdirSync(join(dist, "shop", "field-watch"), { recursive: true });
   writeFileSync(join(dist, "index.html"), html("Example Watches"));
   writeFileSync(join(dist, "shop", "field-watch", "index.html"), html("Field Watch"));
+  for (const f of ["logo.png", "w.jpg"]) writeFileSync(join(dist, f), "");
   const bad = { ...cfg, pages: { "/shop/field-watch/": [{ "@type": "Product", name: "Field Watch", image: "https://example.com/w.jpg", offers: { "@type": "Offer", price: "390,00", priceCurrency: "EUR" } }] } };
   writeFileSync(join(root, "schema.config.json"), JSON.stringify(bad));
   const logs: string[] = [];

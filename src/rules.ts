@@ -55,6 +55,8 @@ export interface Context {
   site?: string;
   /** Size of an image by URL, when it can be read locally; undefined when unknown. */
   imageSize?: (url: string) => { width: number; height: number } | undefined;
+  /** True when the URL points at this site and the file is not in the build output. */
+  missing?: (url: string) => boolean;
 }
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
@@ -123,6 +125,7 @@ function checkImages(v: unknown, prop: string, add: Add, ctx: Context, doc: stri
     if (!u) { add("error", prop, "Image has no URL", doc); continue; }
     if (u.startsWith("data:")) add("error", prop, "Image is an inline data: URL; Google needs a crawlable image URL", doc);
     else if (!absolute(u)) add("warning", prop, `Image URL "${u}" is relative; use the full URL (https://...)`, doc);
+    if (!u.startsWith("data:") && ctx.missing?.(u)) add("error", prop, `Image "${u}" is not in the build output, so Google gets a 404`, doc);
   }
 }
 
@@ -258,6 +261,7 @@ function checkOrganization(o: JsonObject, types: string[], add: Add, ctx: Contex
     if (!u) add("error", "logo", "logo has no URL", DOCS.organization);
     else {
       if (!absolute(u)) add("warning", "logo", `logo URL "${u}" is relative; use the full URL`, DOCS.organization);
+      if (ctx.missing?.(u)) add("error", "logo", `logo "${u}" is not in the build output, so Google gets a 404`, DOCS.organization);
       const size = ctx.imageSize?.(u);
       if (size && (size.width < 112 || size.height < 112)) add("error", "logo", `logo is ${size.width}x${size.height} px; Google needs at least 112x112`, DOCS.organization);
     }

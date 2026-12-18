@@ -29,6 +29,8 @@ function site() {
 <meta property="og:image" content="/img/field.jpg"><meta property="product:price:amount" content="1.290,00"><meta property="product:price:currency" content="eur">
 <meta name="description" content="A field watch."></head><body><h1>Field <em>Watch</em></h1></body></html>`);
   writeFileSync(join(dist, "shop", "dive-watch", "index.html"), `<html><head><title>Dive Watch</title><meta property="og:type" content="product"></head><body><h1>Dive Watch</h1></body></html>`);
+  mkdirSync(join(dist, "img"), { recursive: true });
+  for (const f of ["icon-192.png", "img/field.jpg"]) writeFileSync(join(dist, f), "");
   writeFileSync(join(root, "astro.config.mjs"), `export default { site: "https://example.com/" }`);
   return { root, dist };
 }

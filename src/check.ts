@@ -41,15 +41,18 @@ export function checkHtml(html: string, page: string, dir: string, opts: CheckOp
   for (const b of blocks)
     if (b.error) issues.push({ severity: "error", type: "JSON-LD", message: `Block ${b.index} is not valid JSON (${b.error}); Google ignores all of it`, doc: DOCS.policies });
   const nodes = nodesOf(blocks);
-  const sizes = (u: string) => {
+  // A URL on this site ("/x.png" or "https://site/x.png") maps to a file in the build folder.
+  const local = (u: string): string | undefined => {
     let path: string | undefined;
-    if (u.startsWith("/")) path = u;
+    if (u.startsWith("/") && !u.startsWith("//")) path = u;
     else if (opts.site && u.startsWith(opts.site.replace(/\/$/, "") + "/")) path = u.slice(opts.site.replace(/\/$/, "").length);
     if (!path) return undefined;
-    const f = join(dir, decodeURIComponent(path.split(/[?#]/)[0]!));
-    return existsSync(f) && statSync(f).isFile() ? imageSize(readFileSync(f)) : undefined;
+    try { return join(dir, decodeURIComponent(path.split(/[?#]/)[0]!)); } catch { return undefined; }
   };
-  for (const n of nodes) issues.push(...checkNode(n, { page, site: opts.site, imageSize: sizes }));
+  const isFile = (f: string) => existsSync(f) && statSync(f).isFile();
+  const sizes = (u: string) => { const f = local(u); return f && isFile(f) ? imageSize(readFileSync(f)) : undefined; };
+  const missing = (u: string) => { const f = local(u); return f !== undefined && !isFile(f); };
+  for (const n of nodes) issues.push(...checkNode(n, { page, site: opts.site, imageSize: sizes, missing }));
   // The same item twice on a page (often a layout block plus a page block): Google may pick either.
   const seen = new Map<string, number>();
   for (const n of nodes) {

@@ -178,3 +178,17 @@ test("CLI: exit codes and summary", async () => {
   assert.equal(await main(["check", "--dir", "nope"], dir, out), 1);
   assert.match(logs.join("\n"), /no build folder/);
 });
+
+test("an image or logo on this site must be in the build output", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ask-"));
+  writeFileSync(join(dir, "logo.png"), "");
+  const prod = { "@context": ctx, "@type": "Product", name: "Field Watch", image: ["https://example.com/missing.jpg", "/also-missing.webp", "https://cdn.example.net/elsewhere.jpg"],
+    offers: { "@type": "Offer", price: "390.00", priceCurrency: "EUR" } };
+  writeFileSync(join(dir, "index.html"), page({ "@context": ctx, "@type": "Organization", name: "Example", logo: "https://example.com/logo.png" }, { "@context": ctx, "@type": "WebSite", name: "Example", url: "https://example.com/" }, prod));
+  const [home] = checkSite(dir, { site: "https://example.com" });
+  const notThere = home!.issues.filter((i) => i.severity === "error" && /not in the build output/.test(i.message)).map((i) => i.message);
+  assert.equal(notThere.length, 2, JSON.stringify(notThere));
+  assert.ok(notThere.some((m) => m.includes("missing.jpg")) && notThere.some((m) => m.includes("also-missing.webp")));
+  // another domain is not checked; the logo exists
+  assert.ok(!notThere.some((m) => m.includes("elsewhere") || m.includes("logo")));
+});
