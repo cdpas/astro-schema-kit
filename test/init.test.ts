@@ -72,3 +72,12 @@ test("init command: site from astro.config, no overwrite without --force, clear 
   assert.equal(await main(["init"], empty, out), 1);
   assert.match(logs.join("\n"), /no site URL/);
 });
+
+test("init after a build ignores what astro-schema-kit added", () => {
+  const { dist } = site();
+  const first = draft(dist, "https://example.com");
+  generateSite(dist, first.config, "https://example.com");
+  const again = draft(dist, "https://example.com");
+  assert.deepEqual(again.config, first.config);
+  assert.ok(!again.notes.some((n) => /copied from/.test(n)), again.notes.join("\n"));
+});

@@ -192,3 +192,9 @@ test("an image or logo on this site must be in the build output", () => {
   // another domain is not checked; the logo exists
   assert.ok(!notThere.some((m) => m.includes("elsewhere") || m.includes("logo")));
 });
+
+test("prices with thousands separators get a written fix", () => {
+  const msg = (price: string) => errors(page(product({ offers: { "@type": "Offer", price, priceCurrency: "EUR" } }))).map((e) => e.message).join(" ");
+  assert.match(msg("1.290,00"), /write it as "1290.00"/);
+  assert.match(msg("1,290.00"), /write it as "1290.00"/);
+});

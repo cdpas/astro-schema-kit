@@ -4,7 +4,7 @@ import { relative } from "node:path";
 import { pagePath, walk } from "./check.js";
 import type { Item, SchemaConfig } from "./config.js";
 import { extractBlocks, nodesOf } from "./extract.js";
-import { titleOf } from "./graph.js";
+import { MARK, titleOf } from "./graph.js";
 import { isOrgType } from "./rules.js";
 
 const SOCIAL = /^https?:\/\/(www\.)?(facebook\.com|instagram\.com|x\.com|twitter\.com|linkedin\.com|youtube\.com|tiktok\.com|pinterest\.[a-z.]+|threads\.net|bsky\.app|github\.com|mastodon\.social)\/[^"'\s?#]+/i;
@@ -65,7 +65,7 @@ export interface InitReport {
 export function draft(dir: string, site: string): InitReport {
   const notes: string[] = [];
   const files = walk(dir);
-  const pages = files.map((f) => ({ path: pagePath(relative(dir, f)), html: readFileSync(f, "utf8") }));
+  const pages = files.map((f) => ({ path: pagePath(relative(dir, f)), html: readFileSync(f, "utf8").replace(new RegExp(`<script[^>]*${MARK}[^>]*>[\\s\\S]*?</script>`, "gi"), "") }));
   const home = pages.find((p) => p.path === "/");
   const cfg: SchemaConfig = {};
 

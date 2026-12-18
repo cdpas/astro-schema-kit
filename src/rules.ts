@@ -84,6 +84,12 @@ function priceProblem(v: unknown): string | undefined {
   if (typeof v !== "string") return "is not a number";
   if (/^\s*\d+(\.\d+)?\s*$/.test(v)) return undefined;
   if (/^\s*\d+,\d+\s*$/.test(v)) return `"${v}" uses a comma: write it with a dot, e.g. "${v.replace(",", ".")}"`;
+  if (/^\s*\d{1,3}([.,\s']\d{3})+([.,]\d{1,2})?\s*$/.test(v)) {
+    // "1.290,00", "1,290.00", "1 290": thousands separators
+    const t = v.trim(), m = /[.,](\d{1,2})$/.exec(t);
+    const fixed = m ? t.slice(0, m.index).replace(/\D/g, "") + "." + m[1] : t.replace(/\D/g, "");
+    return `"${v}" has a thousands separator: write it as "${fixed}"`;
+  }
   if (/[^\d.,\s]/.test(v)) return `"${v}" has a currency sign or text: write only the number, and the currency in priceCurrency`;
   return `"${v}" is not a number`;
 }

@@ -1,101 +1,219 @@
-# astro-schema-kit
+<p align="center">
+  <img src="https://raw.githubusercontent.com/cdpas/astro-schema-kit/main/docs/logo.svg" width="112" height="112" alt="astro-schema-kit logo">
+</p>
 
-**Structured data for Astro, done once and checked on every build.**
+<h1 align="center">astro-schema-kit</h1>
 
-**Rich results that don't break silently.** Write your site's structured data once, let astro-schema-kit draft the rest from your pages, and fail the build before Google rejects it.
+<p align="center">
+  <strong>Structured data for Astro, written once and checked on every build.</strong><br>
+  Rich results that don't break silently.
+</p>
 
-Free, local, open source. No account, no cloud, no runtime script: plain JSON-LD in your HTML.
+<p align="center">
+  <a href="https://www.npmjs.com/package/astro-schema-kit"><img src="https://img.shields.io/npm/v/astro-schema-kit" alt="npm version"></a>
+  <a href="https://github.com/cdpas/astro-schema-kit/actions/workflows/ci.yml"><img src="https://github.com/cdpas/astro-schema-kit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/dependencies-0-brightgreen" alt="zero dependencies">
+  <a href="LICENSE"><img src="https://img.shields.io/npm/l/astro-schema-kit" alt="MIT license"></a>
+</p>
+
+Write your organization and products once in one file. astro-schema-kit drafts that file from the pages you already have, puts the JSON-LD in every page at build time, and stops the build before Google would reject it.
+
+It's free and open source, and it runs on your machine. There's no account, no cloud and no script in the browser: you get plain JSON-LD in your HTML.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/cdpas/astro-schema-kit/main/docs/build.png" width="820" alt="npm run build stops on a product price written as 1.290,00 and says to write it as 1290.00; after the fix the check passes">
+</p>
 
 ---
 
 ## The problem
 
-Rich results are the prices, stars, breadcrumbs and event dates people see in Google. They depend on JSON-LD, and nobody checks that JSON-LD after it ships.
+Rich results are the prices, ratings, breadcrumbs and site names people see in Google. They come from JSON-LD, and almost nobody checks that JSON-LD once it ships.
 
-Here is what a typical site does today:
+This is what a typical site does today:
 
-- **Writes it by hand.** The same Organization block (name, logo, social profiles) is pasted into a layout and repeated on every page. Product data is typed into each product page.
-- **Uses 3 or 4 tools.** One library to write JSON-LD, another for types, Google's Rich Results Test to check it one URL at a time in a browser, and Search Console to find out what broke.
-- **Finds out late.** A price changes, a field goes missing, a type gets retired (FAQ rich results stopped appearing on 7 May 2026). Search Console reports it days or weeks later, after the rich result is already gone.
+- **It's written by hand.** The same Organization block (name, logo, social profiles) gets pasted into a layout. Product data is typed into each product page, and one comma in a price is enough to lose the rich result.
+- **It takes 3 or 4 tools.** You need a library to write the JSON-LD, Google's Rich Results Test to check it one URL at a time in a browser, and Search Console to find out what broke.
+- **You find out late.** A price format changes, an image gets moved or a type is retired (FAQ rich results stopped on 7 May 2026). Search Console tells you days or weeks later, after the rich result is gone.
 
-Google retired its Structured Data Testing Tool years ago. The most-used npm replacement still gets about 58,000 downloads a month, and its last release was in 2020.
+Google retired its Structured Data Testing Tool years ago. The most used npm replacement still gets about 58,000 downloads a month, and its last release was in March 2020.
 
 ## What astro-schema-kit does
 
-One tool for the whole loop, at build time:
+One tool covers the whole loop, at build time:
 
 | Step | What happens |
 | --- | --- |
-| **Define once** | Your organization, website, logo and social profiles live in one file, `schema.config.json`. Every page links to them instead of repeating them. |
-| **Draft from your site** | `npx astro-schema-kit init` reads your built pages and drafts what's missing: product name, price and images from product pages, headline and dates from articles, breadcrumbs from your URLs. You review the draft. Nothing is invented. |
-| **Add per page** | Pages add their own data in frontmatter or content collections, or with a small typed helper in a component. astro-schema-kit merges everything into one clean graph per page. |
-| **Inject** | The JSON-LD goes into every page's head. One line in `astro.config.mjs`. |
-| **Check** | Every page is checked against Google's rich-result rules. Errors stop the build, warnings are listed. The same check runs in CI as part of your normal build. |
-
-## Before and after
-
-**Before:** a product page with a hand-written block that's missing its currency. Nobody notices until Search Console says "Invalid item" three weeks later.
-
-**After:**
-
-```
-$ npm run build
-astro-schema-kit: 1 error
-  /shop/field-watch/   Product "Field Watch": offers.priceCurrency is missing (Google requires an ISO 4217 code, e.g. "EUR")
-                       https://developers.google.com/search/docs/appearance/structured-data/merchant-listing
-astro-schema-kit check failed. Fix the page or set check: "warn" to report without stopping the build.
-```
+| **Draft** | `npx astro-schema-kit init` reads your built site and writes `schema.config.json`. It takes your name, logo and social profiles from the home page, and products with their prices from product pages. If your pages already have an Organization, it's copied. Nothing is invented: what it can't find is listed for you to fill in. |
+| **Define once** | Your organization and site name live in that one file. Product pages link to the organization as their brand instead of repeating it. |
+| **Generate** | Breadcrumbs are built for every page from its URL and page titles, in any language. |
+| **Inject** | At the end of `astro build`, every page gets one JSON-LD block in its `<head>`. It's one line in `astro.config.mjs`. |
+| **Check** | Every page is checked against Google's rich-result rules, including the JSON-LD you wrote by hand. Errors stop the build, and every message links to the Google doc it comes from. |
 
 ## Quick start
 
 ```bash
 npm install astro-schema-kit
-npx astro-schema-kit init      # writes schema.config.json and a draft for your pages
+npm run build                   # init reads your built pages
+npx astro-schema-kit init       # drafts schema.config.json: read it through
 ```
 
 ```js
 // astro.config.mjs
+import { defineConfig } from "astro/config";
 import schemaKit from "astro-schema-kit/astro";
 
 export default defineConfig({
-  site: "https://example.com",
+  site: "https://example.com",   // needed: structured data uses full URLs
   integrations: [schemaKit()],
 });
 ```
 
-That's it. Every build now puts the graph in each page and checks it.
+```bash
+npm run build                   # adds the structured data, then checks it
+```
+
+That's it. From now on every build adds the data and checks it.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/cdpas/astro-schema-kit/main/docs/init.png" width="720" alt="npx astro-schema-kit init drafts the organization, website, breadcrumbs and a product with its price from the built pages">
+</p>
+
+## What gets added
+
+On a product page, `/shop/field-watch/`:
+
+```json
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://example.com/shop/field-watch/#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://example.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Shop", "item": "https://example.com/shop/" },
+        { "@type": "ListItem", "position": 3, "name": "Field Watch" }
+      ]
+    },
+    {
+      "@type": "Product",
+      "name": "Field Watch",
+      "image": "https://example.com/img/field-watch.jpg",
+      "offers": { "@type": "Offer", "price": "1290.00", "priceCurrency": "EUR", "availability": "https://schema.org/InStock" },
+      "brand": { "@type": "Brand", "name": "Example Watches" },
+      "url": "https://example.com/shop/field-watch/"
+    }
+  ]
+}
+```
+
+The home page gets your Organization and a WebSite item (the site name Google shows), linked to each other by `@id`.
+
+## schema.config.json
+
+```json
+{
+  "organization": {
+    "@type": "OnlineStore",
+    "name": "Example Watches",
+    "logo": "/logo.png",
+    "sameAs": ["https://www.instagram.com/examplewatches"]
+  },
+  "website": { "name": "Example Watches", "alternateName": "EW" },
+  "breadcrumbs": true,
+  "pages": {
+    "/shop/field-watch/": [
+      {
+        "@type": "Product",
+        "name": "Field Watch",
+        "image": "/img/field-watch.jpg",
+        "offers": { "@type": "Offer", "price": "1290.00", "priceCurrency": "EUR", "availability": "https://schema.org/InStock" }
+      }
+    ]
+  }
+}
+```
+
+| Key | What it does |
+| --- | --- |
+| `organization` | Your business: `Organization`, `OnlineStore`, `LocalBusiness`, `Restaurant` and so on. It goes on the home page. |
+| `website` | The site name Google shows, with an optional `alternateName`. It goes on the home page. |
+| `breadcrumbs` | `true` (the default), `false`, or `{ "home": "Αρχική" }` to rename the first crumb. With languages: `{ "home": { "/": "Home", "/it/": "Home page" } }`. |
+| `pages` | Items for single pages, by path. `/shop/a`, `/shop/a/` and `/shop/a.html` all match. If a path matches no built page, you get a warning, so a typo can't pass silently. |
+| `site` | Only if it differs from `site` in `astro.config.mjs`. |
+
+Paths like `/logo.png` become full URLs. Products get your organization as their `brand`, and the page URL as their `url`, unless you set them.
+
+**Your own JSON-LD stays.** If a page already has an Organization or a Product written by hand, astro-schema-kit doesn't add a second one, and the build log says so. Your hand-written data is still checked.
 
 ## What it checks
 
-- **Required fields** for each rich result type, straight from Google's docs. Every rule links to its source page.
-- **Formats:** prices are numbers above zero, currencies are ISO 4217, dates are ISO 8601, images are absolute and crawlable, logos are at least 112x112 px.
-- **Structure:** valid JSON, `@context` present, breadcrumbs with at least two items in order, no duplicate items across blocks.
-- **Retired types:** FAQPage, practice problems, course info and special announcements no longer show in Google. astro-schema-kit tells you instead of letting you maintain dead markup.
+Every rule comes from Google's Search Central docs, and every message links to its page.
 
-Types in the first version: Organization, LocalBusiness, WebSite, Product (snippets and merchant listings), Article, BreadcrumbList, Event, VideoObject.
+- **Product** (snippets and merchant listings): a name, plus offers, a review or a rating. A product for sale needs an image. Prices must be plain numbers above zero: `"1.290,00"` and `"12,50"` get the exact fix, and `"€12"` is told to move the currency to `priceCurrency`. Currencies must be ISO 4217 codes, availability must be a schema.org value, and dates must be ISO 8601 (a `priceValidUntil` in the past gets a warning). Reviews need an author, ratings need a count, and an AggregateOffer needs `lowPrice`.
+- **Images and logos:** they must be full URLs, not `data:` URLs. If an image or logo on your own site is missing from the build, the build stops, because Google would get a 404. Logos must be at least 112×112 px, measured from the file.
+- **BreadcrumbList:** at least two items, positions 1 to n in order, and a URL on every item but the last.
+- **WebSite:** a name and the home page URL. The home page gets a warning if it has no WebSite.
+- **Organization and LocalBusiness:** a local business needs an address, country codes must have two letters, `geo` needs enough decimals, and `sameAs` links must be full URLs.
+- **Structure:** valid JSON, a schema.org `@context`, and no item repeated on the same page.
+- **Retired types:** FAQPage, HowTo, ClaimReview, SpecialAnnouncement, practice problems and others no longer show in Google. You get a warning, so you don't keep maintaining dead markup.
+
+The rules are tested against the official examples copied from Google's docs.
+
+## Works with your Astro setup
+
+- `base`: URLs include it. The WebSite item is left out, because Google reads site names only from the domain's home page.
+- `trailingSlash: "never"` and `build.format: "file"`: URLs follow your setting, and a `<link rel="canonical">` on the page wins.
+- `i18n`: each language folder (`/it/`, `/el/`) starts its own breadcrumbs, and titles in any script are kept as they are.
+- `output: "server"`: pages built ahead of time (`export const prerender = true`) get structured data. Pages rendered on request don't, and the log says which config paths were not built.
+- Redirect pages, 404 and 500 pages, and HTML fragments without a `<head>` are left alone.
+- Rebuilds give identical files, and it works after an HTML minifier such as @playform/compress.
+- It's fast: about 1 second for 5,000 pages.
+
+## Options
+
+```js
+schemaKit({ check: "error" })   // default: errors stop the build
+schemaKit({ check: "warn" })    // report errors, keep building
+schemaKit({ check: false })     // add the data, skip the check
+```
+
+## Command line
+
+```bash
+npx astro-schema-kit check [--dir dist] [--site https://example.com] [--json]
+npx astro-schema-kit init  [--dir dist] [--site https://example.com] [--force]
+```
+
+`check` also works on any static site, Astro or not. It exits with 1 when there are errors. `--json` prints the results for other tools.
+
+## CI
+
+You don't need a separate action. The check runs inside your normal build:
+
+```yaml
+- run: npm run build   # fails the job when a page would lose its rich result
+```
 
 ## Why not just...
 
 | You use | It's good at | What's missing |
 | --- | --- | --- |
-| An Astro JSON-LD component or builder | Writing a block | Doesn't check it against Google; identity repeated by hand |
-| Google's Rich Results Test | The final word on one URL | One page at a time, in a browser, no CI |
+| An Astro JSON-LD component | Writing one block | Doesn't check it against Google. Your identity is repeated by hand |
+| Google's Rich Results Test | The final word on one URL | One page at a time, in a browser, not in CI |
 | Search Console | Real data from Google | Tells you after the rich result is gone |
 | A validator library | Checking JSON you already have | You still write, place and wire everything yourself |
 
-astro-schema-kit does all four jobs in one Astro integration, before you deploy. (On Nuxt? [nuxt-schema-org](https://nuxtseo.com/schema-org) covers the writing side there.)
+astro-schema-kit does all four jobs in one Astro integration, before you deploy. On Nuxt? [nuxt-schema-org](https://nuxtseo.com/schema-org) covers the writing side there.
 
-## CI
+## What's next
 
-```yaml
-- run: npm run build   # the integration checks every page and fails the job on errors
-```
-
-The job fails when a page would lose its rich result, and the summary lists every problem with its page and Google's doc link.
+The first version covers Organization, LocalBusiness, WebSite, Product and BreadcrumbList. Article, Event and VideoObject come next. Ideas and bug reports are welcome in [issues](https://github.com/cdpas/astro-schema-kit/issues).
 
 ## From the maker of consent-scan
 
-Same idea, different problem: [consent-scan](https://github.com/cdpas/consent-scan) reads your built site and writes your cookie banner, Consent Mode and cookie policy. astro-schema-kit reads your built site and writes your structured data. Both run locally and fail the build when something drifts.
+Same idea, different problem: [consent-scan](https://github.com/cdpas/consent-scan) reads your built site and writes your cookie banner, Consent Mode and cookie policy. astro-schema-kit reads your built site and writes your structured data. Both run locally, and both fail the build when something drifts.
 
 ## License
 
