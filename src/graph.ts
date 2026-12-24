@@ -4,7 +4,8 @@ import { relative } from "node:path";
 import { walk, pagePath } from "./check.js";
 import type { Item, SchemaConfig } from "./config.js";
 import { extractBlocks, nodesOf } from "./extract.js";
-import { isOrgType } from "./rules.js";
+import { isArticleType, isOrgType } from "./rules.js";
+import { absUrl, articleFacts, authorItems, matches, type ArticleFacts } from "./article.js";
 
 export const MARK = "data-astro-schema-kit";
 
@@ -51,7 +52,7 @@ export function urlFor(site: string, route: string, style: UrlStyle = {}): strin
   return origin + base + route + (style.slash === false ? "" : "/");
 }
 
-export interface PageInfo { route: string; title?: string; canonical?: string }
+export interface PageInfo { route: string; title?: string; canonical?: string; facts?: ArticleFacts }
 
 function homesOf(cfg: SchemaConfig, style: UrlStyle): Map<string, string | undefined> {
   // breadcrumb roots: "/" plus language folders, by route, with a name when given
@@ -97,7 +98,10 @@ export function itemsFor(route: string, cfg: SchemaConfig, site: string, pages: 
         itemListElement: list.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, ...(i < list.length - 1 ? { item: c.item } : {}) })),
       });
   }
-  for (const it of pageItems(cfg).get(route) ?? []) {
+  const own = pageItems(cfg).get(route) ?? [];
+  const article = own.some((it) => [it["@type"]].flat().some((t) => isArticleType(String(t)))) ? undefined : articleItem(route, cfg, site, pages, url, siteName, org ? orgId : undefined);
+  if (article) items.push(article);
+  for (const it of own) {
     const types = [it["@type"]].flat();
     const out: Item = absoluteImages({ ...it }, site);
     // Products made by this organization: brand from the organization's name unless given
@@ -106,6 +110,31 @@ export function itemsFor(route: string, cfg: SchemaConfig, site: string, pages: 
     items.push(out);
   }
   return items;
+}
+
+/** The rule that covers a page, if any. */
+export function articleRule(route: string, cfg: SchemaConfig) {
+  return (cfg.articles ?? []).find((r) => [r.match].flat().some((m) => matches(m, route)));
+}
+
+/** An article for a page under an article rule, from what the page says about itself. */
+function articleItem(route: string, cfg: SchemaConfig, site: string, pages: Map<string, PageInfo>, url: (r: string) => string, siteName?: string, publisher?: string): Item | undefined {
+  const rule = articleRule(route, cfg);
+  const info = pages.get(route);
+  const f = info?.facts;
+  if (!rule || !f || !(f.published || f.ogType === "article")) return undefined;
+  const headline = shortTitle(f.title ?? info?.title ?? "", siteName) || undefined;
+  const image = f.image ? absUrl(f.image, site) : rule.image;
+  const author = authorItems(f.author) ?? authorItems(rule.author);
+  const it: Item = { "@type": rule.type ?? "BlogPosting", "@id": url(route) + "#article" };
+  if (headline) it["headline"] = headline;
+  if (image) it["image"] = image;
+  if (f.published) it["datePublished"] = f.published;
+  if (f.modified) it["dateModified"] = f.modified;
+  if (author) it["author"] = author.length === 1 ? author[0] : author;
+  if (publisher) it["publisher"] = { "@id": publisher };
+  it["mainEntityOfPage"] = url(route);
+  return absoluteImages(it, site);
 }
 
 /** "/img/a.jpg" in schema.config.json becomes "https://site/img/a.jpg": Google needs full URLs. */
@@ -134,12 +163,14 @@ function handTypes(html: string): Set<string> {
   return new Set(nodesOf(blocks).flatMap((n) => n.types));
 }
 
+const handTypesHave = (html: string, f: (t: string) => boolean) => [...handTypes(html)].some(f);
+
 export function inject(html: string, items: Item[]): { html: string; added: string[]; skipped: string[] } {
   const existing = handTypes(html);
   const skipped: string[] = [];
   const keep = items.filter((it) => {
     const t = String([it["@type"]].flat()[0]);
-    const same = existing.has(t) || (isOrgType(t) && [...existing].some(isOrgType));
+    const same = existing.has(t) || (isOrgType(t) && [...existing].some(isOrgType)) || (isArticleType(t) && [...existing].some(isArticleType));
     if (same) skipped.push(t);
     return !same;
   });
@@ -164,7 +195,7 @@ function canonicalOf(html: string, site: string): string | undefined {
 }
 
 /** Adds the graph to every HTML page of a built site. `unknown` lists schema.config.json pages that were not built. */
-export function generateSite(dir: string, cfg: SchemaConfig, site: string, style: UrlStyle = {}): GenerateResult[] & { unknown?: string[] } {
+export function generateSite(dir: string, cfg: SchemaConfig, site: string, style: UrlStyle = {}): GenerateResult[] & { unknown?: string[]; noDate?: string[] } {
   const files = walk(dir);
   const pages = new Map<string, PageInfo>();
   const html = new Map<string, string>();
@@ -173,16 +204,21 @@ export function generateSite(dir: string, cfg: SchemaConfig, site: string, style
     html.set(f, h);
     if (isRedirect(h)) continue;
     const r = routeOf(pagePath(relative(dir, f)));
-    pages.set(r, { route: r, title: titleOf(h), canonical: canonicalOf(h, site) });
+    pages.set(r, { route: r, title: titleOf(h), canonical: canonicalOf(h, site), ...(cfg.articles?.length ? { facts: articleFacts(h) } : {}) });
   }
-  const results: GenerateResult[] & { unknown?: string[] } = [];
+  const results: GenerateResult[] & { unknown?: string[]; noDate?: string[] } = [];
+  const noDate: string[] = [];
   for (const f of files) {
     const r = routeOf(pagePath(relative(dir, f)));
     if (/^\/(404|500)$/.test(r) || isRedirect(html.get(f)!)) continue;
-    const out = inject(html.get(f)!, itemsFor(r, cfg, site, pages, style));
+    const items = itemsFor(r, cfg, site, pages, style);
+    if (articleRule(r, cfg) && !items.some((it) => isArticleType(String([it["@type"]].flat()[0]))) && !handTypesHave(html.get(f)!, isArticleType))
+      noDate.push(pagePath(relative(dir, f)));
+    const out = inject(html.get(f)!, items);
     if (out.html !== html.get(f)) writeFileSync(f, out.html);
     results.push({ page: pagePath(relative(dir, f)), added: out.added, skipped: out.skipped });
   }
   results.unknown = [...pageItems(cfg).keys()].filter((k) => !pages.has(k));
+  results.noDate = noDate;
   return results;
 }

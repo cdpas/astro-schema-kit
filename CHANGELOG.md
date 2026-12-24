@@ -3,6 +3,13 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - unreleased
+
+### Added
+- Articles. An `articles` rule in `schema.config.json` (`{ "match": "/blog/*", "type": "BlogPosting", "author": "Jane Doe" }`) turns every matching page into an article, built from what the page shows: `og:title` or the title, `article:published_time` or the first `<time datetime>`, a `<time>` after "Last updated" as `dateModified`, `og:image`, and `<meta name="author">`. Pages without a date are skipped and listed in the build log. Hand-written articles are kept.
+- Article checks from Google's current doc: ISO 8601 dates (error), a time zone with a time, `dateModified` not before `datePublished`, one person per author entry, no "by" in author names, author `@type` and full URLs, and images of at least 50,000 pixels that exist in the build.
+- `init` drafts an article rule for each folder with two or more dated posts, with the author when all posts name the same one.
+
 ## [0.1.1] - 2026-12-24
 
 ### Fixed

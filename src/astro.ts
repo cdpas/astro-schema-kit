@@ -50,6 +50,7 @@ export default function schemaKit(options: Options = {}) {
           logger.info(`structured data added to ${added} page(s)`);
           const skipped = [...new Set(results.flatMap((r) => r.skipped))];
           for (const u of results.unknown ?? []) logger.warn(`${CONFIG_FILE} has items for "${u}", but no page with that path was built${server ? ' (pages rendered on request get nothing: add "export const prerender = true" to them)' : ""}`);
+          if (results.noDate?.length) logger.warn(`${results.noDate.length} page(s) match an article rule but show no date, so they get no article: ${results.noDate.slice(0, 5).join(", ")}${results.noDate.length > 5 ? ", ..." : ""}. Add <time datetime="..."> or <meta property="article:published_time"> to them, or narrow "match".`);
           if (skipped.length) logger.info(`kept your own ${skipped.join(", ")} where a page already has one (remove it from the page to let ${CONFIG_FILE} manage it)`);
         }
         if (check === false) return;

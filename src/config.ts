@@ -18,6 +18,12 @@ export interface SchemaConfig {
    * home: the first crumb's name ("Home"), or one per breadcrumb root: { "/": "Home", "/it/": "Home page" }.
    */
   breadcrumbs?: boolean | { home?: string | Record<string, string> };
+  /**
+   * Article rules: { "match": "/blog/*", "type": "BlogPosting", "author": "Jane Doe" }. Each page the pattern
+   * matches gets an article from its title, dates (article:published_time or <time datetime>), og:image and author.
+   * "*" is one path segment, "**" any number. Pages with no date and no og:type "article" are skipped.
+   */
+  articles?: ArticleRule[];
   /** Items for single pages, by path: { "/shop/field-watch/": [{ "@type": "Product", ... }] }. */
   pages?: Record<string, Item[]>;
 }
@@ -30,4 +36,14 @@ export function loadConfig(root: string): SchemaConfig | undefined {
   } catch (e) {
     throw new Error(`${CONFIG_FILE} is not valid JSON: ${(e as Error).message}`);
   }
+}
+
+export interface ArticleRule {
+  match: string | string[];
+  /** "BlogPosting" (default), "Article", "NewsArticle", "TechArticle"... */
+  type?: string;
+  /** Used when the page names no author (<meta name="author">): a name, a Person or Organization, or a list. */
+  author?: string | Item | (string | Item)[];
+  /** Used when the page has no og:image. */
+  image?: string;
 }

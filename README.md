@@ -44,9 +44,9 @@ One tool covers the whole loop, at build time:
 
 | Step | What happens |
 | --- | --- |
-| **Draft** | `npx astro-schema-kit init` reads your built site and writes `schema.config.json`. It takes your name, logo and social profiles from the home page, and products with their prices from product pages. If your pages already have an Organization, it's copied. Nothing is invented: what it can't find is listed for you to fill in. |
+| **Draft** | `npx astro-schema-kit init` reads your built site and writes `schema.config.json`. It takes your name, logo and social profiles from the home page, products with their prices from product pages, and a rule for each folder of dated blog posts. If your pages already have an Organization, it's copied. Nothing is invented: what it can't find is listed for you to fill in. |
 | **Define once** | Your organization and site name live in that one file. Product pages link to the organization as their brand instead of repeating it. |
-| **Generate** | Breadcrumbs are built for every page from its URL and page titles, in any language. |
+| **Generate** | Breadcrumbs are built for every page from its URL and page titles, in any language. Blog posts become a `BlogPosting` from what each page already shows: title, dates, image and author. |
 | **Inject** | At the end of `astro build`, every page gets one JSON-LD block in its `<head>`. It's one line in `astro.config.mjs`. |
 | **Check** | Every page is checked against Google's rich-result rules, including the JSON-LD you wrote by hand. Errors stop the build, and every message links to the Google doc it comes from. |
 
@@ -121,6 +121,9 @@ The home page gets your Organization and a WebSite item (the site name Google sh
   },
   "website": { "name": "Example Watches", "alternateName": "EW" },
   "breadcrumbs": true,
+  "articles": [
+    { "match": "/blog/*", "type": "BlogPosting", "author": "Jane Doe" }
+  ],
   "pages": {
     "/shop/field-watch/": [
       {
@@ -139,12 +142,15 @@ The home page gets your Organization and a WebSite item (the site name Google sh
 | `organization` | Your business: `Organization`, `OnlineStore`, `LocalBusiness`, `Restaurant` and so on. It goes on the home page. |
 | `website` | The site name Google shows, with an optional `alternateName`. It goes on the home page. |
 | `breadcrumbs` | `true` (the default), `false`, or `{ "home": "Αρχική" }` to rename the first crumb. With languages: `{ "home": { "/": "Home", "/it/": "Home page" } }`. |
+| `articles` | Rules for blog posts and articles. `match` is a path pattern: `*` is one folder level, `**` any number, and `/blog/*` doesn't match the `/blog/` list page itself. `type` defaults to `BlogPosting`. `author` (a name, a Person or Organization, or a list) and `image` are used when the page doesn't name its own. |
 | `pages` | Items for single pages, by path. `/shop/a`, `/shop/a/` and `/shop/a.html` all match. If a path matches no built page, you get a warning, so a typo can't pass silently. |
 | `site` | Only if it differs from `site` in `astro.config.mjs`. |
 
+**Articles come from the page itself.** The headline is the `og:title` or the page title without your site name. The publishing date is `article:published_time`, or else the first `<time datetime>` on the page, which is what Astro's blog starter prints. A `<time>` after "Last updated" becomes `dateModified`. The image is the `og:image`, and the author is `<meta name="author">`. A page with no date and no `og:type` "article" is skipped and listed in the build log, so list pages and drafts don't become articles by accident.
+
 Paths like `/logo.png` become full URLs. Products get your organization as their `brand`, and the page URL as their `url`, unless you set them.
 
-**Your own JSON-LD stays.** If a page already has an Organization or a Product written by hand, astro-schema-kit doesn't add a second one, and the build log says so. Your hand-written data is still checked.
+**Your own JSON-LD stays.** If a page already has an Organization, a Product or an article written by hand, astro-schema-kit doesn't add a second one, and the build log says so. Your hand-written data is still checked.
 
 ## What it checks
 
@@ -152,6 +158,7 @@ Every rule comes from Google's Search Central docs, and every message links to i
 
 - **Product** (snippets and merchant listings): a name, plus offers, a review or a rating. A product for sale needs an image. Prices must be plain numbers above zero: `"1.290,00"` and `"12,50"` get the exact fix, and `"€12"` is told to move the currency to `priceCurrency`. Currencies must be ISO 4217 codes, availability must be a schema.org value, and dates must be ISO 8601 (a `priceValidUntil` in the past gets a warning). Reviews need an author, ratings need a count, and an AggregateOffer needs `lowPrice`.
 - **Images and logos:** they must be full URLs, not `data:` URLs. If an image or logo on your own site is missing from the build, the build stops, because Google would get a 404. Logos must be at least 112×112 px, measured from the file.
+- **Article, BlogPosting, NewsArticle:** Google requires no field here, so most of these are warnings. Dates must be ISO 8601, which is an error, and a time needs a time zone. `dateModified` can't be earlier than `datePublished`. Each author needs their own entry: `"Jane Doe, John Smith"` in one name is flagged, while `"Doe, Jane"` isn't. Author names can't start with "by", authors need a `@type`, and author links must be full URLs. Images must exist in the build and have at least 50,000 pixels.
 - **BreadcrumbList:** at least two items, positions 1 to n in order, and a URL on every item but the last.
 - **WebSite:** a name and the home page URL. The home page gets a warning if it has no WebSite.
 - **Organization and LocalBusiness:** a local business needs an address, country codes must have two letters, `geo` needs enough decimals, and `sameAs` links must be full URLs.
@@ -208,7 +215,7 @@ astro-schema-kit does all four jobs in one Astro integration, before you deploy.
 
 ## What's next
 
-The first version covers Organization, LocalBusiness, WebSite, Product and BreadcrumbList. Article, Event and VideoObject come next. Ideas and bug reports are welcome in [issues](https://github.com/cdpas/astro-schema-kit/issues).
+It covers Organization, LocalBusiness, WebSite, Product, BreadcrumbList and articles (Article, BlogPosting, NewsArticle and their subtypes). Event and VideoObject come next. Ideas and bug reports are welcome in [issues](https://github.com/cdpas/astro-schema-kit/issues).
 
 ## From the maker of consent-scan
 

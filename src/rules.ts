@@ -25,6 +25,8 @@ export const DOCS = {
   localBusiness: G + "structured-data/local-business",
   breadcrumb: G + "structured-data/breadcrumb",
   siteNames: G + "site-names",
+  article: G + "structured-data/article",
+  articleAuthor: G + "structured-data/article#author-bp",
   updates: "https://developers.google.com/search/updates",
 };
 
@@ -44,6 +46,10 @@ const LOCAL_TYPES = new Set(["LocalBusiness", "Store", "Restaurant", "FoodEstabl
 
 /** Organization, its subtypes and every LocalBusiness type we know. */
 export const isOrgType = (t: string) => ORG_TYPES.has(t) || LOCAL_TYPES.has(t);
+
+/** Article and the subtypes Google reads as articles. */
+const ARTICLE_TYPES = new Set(["Article", "NewsArticle", "BlogPosting", "LiveBlogPosting", "TechArticle", "ScholarlyArticle", "Report", "SatiricalArticle", "AnalysisNewsArticle", "OpinionNewsArticle", "ReportageNewsArticle", "ReviewNewsArticle", "BackgroundNewsArticle", "AskPublicNewsArticle", "SocialMediaPosting", "DiscussionForumPosting"]);
+export const isArticleType = (t: string) => ARTICLE_TYPES.has(t) && t !== "SocialMediaPosting" && t !== "DiscussionForumPosting";
 
 const AVAILABILITY = new Set(["BackOrder", "Discontinued", "InStock", "InStoreOnly", "LimitedAvailability", "OnlineOnly", "OutOfStock", "PreOrder", "PreSale", "SoldOut", "MadeToOrder", "Reserved"]);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
@@ -118,9 +124,57 @@ export function checkNode(n: Node, ctx: Context): Issue[] {
   if (n.types.includes("BreadcrumbList")) checkBreadcrumb(o, add);
   if (n.types.includes("WebSite")) checkWebSite(o, add, ctx);
   if (n.types.some((t) => ORG_TYPES.has(t) || LOCAL_TYPES.has(t))) checkOrganization(o, n.types, add, ctx);
+  if (n.types.some(isArticleType)) checkArticle(o, add, ctx);
   if (n.types.includes("Review") && !n.types.includes("Product")) checkReview(o, add, "", false);
   if (n.types.includes("AggregateRating")) checkAggregateRating(o, add, "", false);
   return issues;
+}
+
+const AUTHOR_PREFIX = /^(posted|written|published)?\s*by\s+/i;
+
+/** "Jane Doe, John Smith" or "Jane Doe and John Smith": two or more full names in one field. "Doe, Jane" is one person. */
+function severalPeople(nm: string): boolean {
+  const parts = nm.split(/\s*,\s*|\s+(?:and|&|και)\s+/i).map((x) => x.trim()).filter(Boolean);
+  return parts.length > 1 && parts.every((x) => /\S\s+\S/.test(x) && !/^(jr|sr|ii|iii|iv|phd|md)\.?$/i.test(x));
+}
+
+function checkArticle(o: JsonObject, add: Add, ctx: Context) {
+  const doc = DOCS.article;
+  if (!str(o["headline"]) && !str(o["name"])) add("warning", "headline", "Article has no headline: Google picks one from the page", doc);
+  const dates: Record<string, number> = {};
+  for (const k of ["datePublished", "dateModified"]) {
+    const d = str(o[k]);
+    if (o[k] === undefined) continue;
+    if (!d || !ISO_DATE.test(d)) { add("error", k, `${k} "${String(o[k])}" is not an ISO 8601 date (e.g. "2026-12-24" or "2026-12-24T09:30:00+02:00")`, doc); continue; }
+    if (/T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(d)) add("warning", k, `${k} "${d}" has a time but no time zone: Google assumes its own (add e.g. "+02:00" or "Z")`, doc);
+    dates[k] = new Date(/T/.test(d) ? d : d + "T00:00:00Z").getTime();
+  }
+  if (o["datePublished"] === undefined) add("warning", "datePublished", "Article has no datePublished: Google guesses the date from the page", doc);
+  if (dates["datePublished"] !== undefined && dates["datePublished"] > Date.now() + 864e5) add("warning", "datePublished", `datePublished ${str(o["datePublished"])} is in the future`, doc);
+  if (dates["datePublished"] !== undefined && dates["dateModified"] !== undefined && dates["dateModified"] < dates["datePublished"])
+    add("warning", "dateModified", "dateModified is earlier than datePublished", doc);
+  const authors = list(o["author"]);
+  if (!authors.length) add("warning", "author", "Article has no author", DOCS.articleAuthor);
+  for (const a of authors) {
+    if (typeof a === "string") { add("warning", "author", `author "${a}" is plain text: use { "@type": "Person", "name": "${a.replace(AUTHOR_PREFIX, "")}" }`, DOCS.articleAuthor); continue; }
+    if (!isObject(a)) continue;
+    if (Object.keys(a).length === 1 && a["@id"]) continue; // a reference to a Person or Organization elsewhere
+    const nm = str(a["name"]);
+    if (!nm) { add("warning", "author.name", "author has no name", DOCS.articleAuthor); continue; }
+    if (AUTHOR_PREFIX.test(nm)) add("warning", "author.name", `author name "${nm}" starts with "by": give only the name`, DOCS.articleAuthor);
+    else if (severalPeople(nm)) add("warning", "author.name", `author name "${nm}" looks like several people: give each author their own entry`, DOCS.articleAuthor);
+    if (!a["@type"]) add("warning", "author.@type", `author "${nm}" has no @type: use "Person" or "Organization"`, DOCS.articleAuthor);
+    for (const k of ["url", "sameAs"]) for (const u of list(a[k]).map(str)) if (u && !absolute(u)) add("warning", `author.${k}`, `author ${k} "${u}" should be a full URL`, DOCS.articleAuthor);
+  }
+  if (o["image"] === undefined) add("warning", "image", "Article has no image: Google shows articles with images more often", doc);
+  else {
+    checkImages(o["image"], "image", add, ctx, doc);
+    for (const img of list(o["image"])) {
+      const u = urlOf(img);
+      const size = u ? ctx.imageSize?.(u) : undefined;
+      if (size && size.width * size.height < 50000) add("warning", "image", `image is ${size.width}x${size.height} px; Google recommends at least 50,000 pixels (width x height)`, doc);
+    }
+  }
 }
 
 type Add = (severity: Severity, property: string | undefined, message: string, doc: string, t?: string, nm?: string) => void;

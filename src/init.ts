@@ -2,10 +2,12 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { pagePath, walk } from "./check.js";
-import type { Item, SchemaConfig } from "./config.js";
+import type { ArticleRule, Item, SchemaConfig } from "./config.js";
 import { extractBlocks, nodesOf } from "./extract.js";
 import { MARK, titleOf } from "./graph.js";
-import { isOrgType } from "./rules.js";
+import { isArticleType, isOrgType } from "./rules.js";
+import { articleFacts } from "./article.js";
+import { routeOf } from "./graph.js";
 
 const SOCIAL = /^https?:\/\/(www\.)?(facebook\.com|instagram\.com|x\.com|twitter\.com|linkedin\.com|youtube\.com|tiktok\.com|pinterest\.[a-z.]+|threads\.net|bsky\.app|github\.com|mastodon\.social)\/[^"'\s?#]+/i;
 const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
@@ -117,5 +119,34 @@ export function draft(dir: string, site: string): InitReport {
   if (noPrice.length) notes.push(`products without a price tag on the page, not drafted: ${noPrice.join(", ")}. Add them under "pages" by hand.`);
   const handProducts = pages.filter((p) => nodesOf(extractBlocks(p.html)).some((n) => n.types.includes("Product"))).map((p) => p.path);
   if (handProducts.length) notes.push(`products already marked up on their pages (kept as they are, and checked): ${handProducts.join(", ")}`);
+  // Articles: folders where at least two pages show a date or say og:type "article"
+  const folders = new Map<string, { routes: string[]; authors: (string | undefined)[] }>();
+  const handArticles: string[] = [];
+  for (const p of pages) {
+    const r = routeOf(p.path);
+    const segs = r.split("/").filter(Boolean);
+    if (segs.length < 2) continue;
+    if (nodesOf(extractBlocks(p.html)).some((n) => n.types.some(isArticleType))) { handArticles.push(p.path); continue; }
+    const f = articleFacts(p.html);
+    if (!(f.published || f.ogType === "article")) continue;
+    const g = folders.get(segs[0]!) ?? { routes: [], authors: [] };
+    g.routes.push(r);
+    g.authors.push(f.author);
+    folders.set(segs[0]!, g);
+  }
+  const rules = [...folders].filter(([, g]) => g.routes.length >= 2).map(([folder, g]) => {
+    const deep = g.routes.some((r) => r.split("/").filter(Boolean).length > 2);
+    const rule: ArticleRule = { match: `/${folder}/${deep ? "**" : "*"}`, type: "BlogPosting" };
+    const names = new Set(g.authors);
+    if (names.size === 1 && g.authors[0]) rule.author = g.authors[0];
+    return { rule, count: g.routes.length, pageAuthors: !(names.size === 1 && !g.authors[0]) };
+  });
+  if (rules.length) {
+    cfg.articles = rules.map((r) => r.rule);
+    for (const r of rules)
+      notes.push(`articles: ${r.count} pages under ${r.rule.match} become a BlogPosting (headline, dates, image from each page).` +
+        (r.rule.author ? "" : r.pageAuthors ? " Authors come from each page's <meta name=\"author\">." : ' Add "author" to the rule: none of these pages names one.'));
+  }
+  if (handArticles.length) notes.push(`articles already marked up on their pages (kept as they are, and checked): ${handArticles.slice(0, 5).join(", ")}${handArticles.length > 5 ? ", ..." : ""}`);
   return { config: cfg, notes };
 }

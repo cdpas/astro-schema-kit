@@ -1,6 +1,6 @@
 {
   "name": "astro-schema-kit",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Structured data (JSON-LD) for Astro: written once, drafted from your pages, added at build time and checked against Google rich-result rules. Zero dependencies.",
   "license": "MIT",
   "author": "cdpas",
