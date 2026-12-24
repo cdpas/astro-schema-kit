@@ -6,8 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [0.2.2] - unreleased
 
 ### Fixed
-- `init` with date folders: `/blog/2026/01/a` and `/blog/2026/02/b` got no rule, and a single year folder gave `/blog/2026/*`, which would miss next year's posts. Date folders now belong to the blog above them: both cases draft `/blog/**`.
-- Dates: lowercase `t` and `z` and hour-only offsets (`+02`) are valid ISO 8601 and are now accepted. Offsets past ±14:00 (such as `+14:59`) are rejected.
+- `init` with date folders: `/blog/2026/01/a` and `/blog/2026/02/b` got no rule, and a single year folder gave `/blog/2026/*`, which would miss next year's posts. Date folders now belong to the blog above them: both cases draft `/blog/**`. A year folder directly under a language folder (`/en/2026/a`) is not widened to the whole language.
+- Dates: lowercase `t` and `z` and hour-only offsets (`+02`) are valid ISO 8601 and are now accepted. Offsets past ±14:00 (such as `+14:59`) are rejected. The "in the future" and "earlier than datePublished" warnings now work for these forms too.
 
 ## [0.2.1] - 2026-12-24
 

@@ -9,6 +9,9 @@ import { isArticleType, isOrgType } from "./rules.js";
 import { articleFacts } from "./article.js";
 import { routeOf } from "./graph.js";
 
+/** "en", "it", "pt-br", "zh-hant": a language folder. */
+const LANG = /^[a-z]{2,3}([-_][a-z0-9]{2,8})?$/i;
+
 const SOCIAL = /^https?:\/\/(www\.)?(facebook\.com|instagram\.com|x\.com|twitter\.com|linkedin\.com|youtube\.com|tiktok\.com|pinterest\.[a-z.]+|threads\.net|bsky\.app|github\.com|mastodon\.social)\/[^"'\s?#]+/i;
 const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
 
@@ -134,6 +137,8 @@ export function draft(dir: string, site: string): InitReport {
     const folders = segs.slice(0, -1);
     let keep = folders.length;
     while (keep > 1 && /^\d{1,4}$/.test(folders[keep - 1]!)) keep--;
+    // never widen to a language root (/en/2026/a stays /en/2026/*): a language holds more than its blog
+    if (keep < folders.length && keep === 1 && LANG.test(folders[0]!)) keep = folders.length;
     const key = "/" + folders.slice(0, keep).join("/");
     const g = groups.get(key) ?? { deep: false, routes: [], authors: [] };
     if (keep < folders.length) g.deep = true;

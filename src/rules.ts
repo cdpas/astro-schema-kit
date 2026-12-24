@@ -54,6 +54,14 @@ export const isArticleType = (t: string) => ARTICLE_TYPES.has(t) && t !== "Socia
 const AVAILABILITY = new Set(["BackOrder", "Discontinued", "InStock", "InStoreOnly", "LimitedAvailability", "OnlineOnly", "OutOfStock", "PreOrder", "PreSale", "SoldOut", "MadeToOrder", "Reserved"]);
 const ISO_DATE_SHAPE = /^(\d{4})-(\d{2})-(\d{2})(?:[Tt](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:[Zz]|[+-](\d{2})(?::?(\d{2}))?)?)?$/;
 /** An ISO 8601 date or date-time that exists on the calendar: "2026-12-24", "2026-12-24T09:30:00+02:00". */
+/** Milliseconds for a valid ISO date, also for the forms JavaScript can't parse ("t", "z", "+02", "+0200"). */
+export function timeOf(v: string): number {
+  let d = v.toUpperCase();
+  if (!/T/.test(d)) d += "T00:00:00Z";
+  d = d.replace(/([+-]\d{2})(\d{2})$/, "$1:$2").replace(/([+-]\d{2})$/, "$1:00");
+  return new Date(d).getTime();
+}
+
 export function isIsoDate(v: string): boolean {
   const m = ISO_DATE_SHAPE.exec(v);
   if (!m) return false;
@@ -156,7 +164,7 @@ function checkArticle(o: JsonObject, add: Add, ctx: Context) {
     if (o[k] === undefined) continue;
     if (!d || !ISO_DATE.test(d)) { add("error", k, `${k} "${String(o[k])}" is not an ISO 8601 date (e.g. "2026-12-24" or "2026-12-24T09:30:00+02:00")`, doc); continue; }
     if (/T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/i.test(d)) add("warning", k, `${k} "${d}" has a time but no time zone: Google assumes its own (add e.g. "+02:00" or "Z")`, doc);
-    dates[k] = new Date(/T/.test(d) ? d : d + "T00:00:00Z").getTime();
+    dates[k] = timeOf(d);
   }
   if (o["datePublished"] === undefined) add("warning", "datePublished", "Article has no datePublished: Google guesses the date from the page", doc);
   if (dates["datePublished"] !== undefined && dates["datePublished"] > Date.now() + 864e5) add("warning", "datePublished", `datePublished ${str(o["datePublished"])} is in the future`, doc);
@@ -241,7 +249,7 @@ function checkProduct(o: JsonObject, add: Add, ctx: Context) {
       if (d && !ISO_DATE.test(d)) add("error", p + k, `${k} "${d}" is not an ISO 8601 date (e.g. "2027-12-31")`, DOCS.merchant);
     }
     const until = str(of["priceValidUntil"]);
-    if (until && ISO_DATE.test(until) && new Date(until).getTime() < Date.now())
+    if (until && ISO_DATE.test(until) && timeOf(until) < Date.now())
       add("warning", p + "priceValidUntil", `priceValidUntil ${until} is in the past: Google may not show the price`, DOCS.product);
   });
 

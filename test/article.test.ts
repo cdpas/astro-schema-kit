@@ -8,7 +8,7 @@ import { checkHtml, checkSite } from "../src/check.js";
 import { generateSite } from "../src/graph.js";
 import { extractBlocks, nodesOf } from "../src/extract.js";
 import { draft } from "../src/init.js";
-import { isIsoDate } from "../src/rules.js";
+import { isIsoDate, timeOf } from "../src/rules.js";
 
 const ctx = "https://schema.org";
 const here = mkdtempSync(join(tmpdir(), "ask-a-"));
@@ -194,9 +194,21 @@ test("init: date folders belong to the blog above them, so next year's posts mat
   assert.deepEqual(rulesFor(["blog/a", "blog/2026/b"]), ["/blog/**"]);
   assert.deepEqual(rulesFor(["blog/a", "blog/b"]), ["/blog/*"]);
   assert.deepEqual(rulesFor(["2026/a", "2026/b"]), ["/2026/*"]); // a year at the site root is not widened to the whole site
+  // nor a year under a language folder: the event must not become a blog post
+  assert.deepEqual(rulesFor(["en/2026/a", "en/2026/b", "en/events/fair"]), ["/en/2026/*"]);
+  assert.deepEqual(rulesFor(["pt-br/2026/a", "pt-br/2026/b"]), ["/pt-br/2026/*"]);
+  assert.deepEqual(rulesFor(["en/blog/2026/a", "en/blog/2027/b"]), ["/en/blog/**"]);
 });
 
 test("ISO dates: lowercase t and z, hour-only offsets; offsets past +14:00 are not dates", () => {
   for (const ok of ["2026-12-24t09:30:00z", "2026-12-24T09:30:00+02", "2026-12-24T09:30:00+0200", "2026-12-24T09:30:00-14:00", "2026-12-24T09:30:00+14:00"]) assert.ok(isIsoDate(ok), ok);
   for (const bad of ["2026-12-24T09:30:00+14:59", "2026-12-24T09:30:00+15", "2026-12-24T09:30:00+02:60"]) assert.ok(!isIsoDate(bad), bad);
+});
+
+test("dates in every accepted form are compared: future and earlier-than warnings work for t, z and +02", () => {
+  const t = Date.UTC(2026, 11, 24, 7, 30);
+  for (const d of ["2026-12-24T09:30:00+02:00", "2026-12-24t09:30:00+02", "2026-12-24T09:30:00+0200", "2026-12-24t07:30:00z"]) assert.equal(timeOf(d), t, d);
+  assert.equal(timeOf("2026-12-24"), Date.UTC(2026, 11, 24));
+  assert.match(msgs(article({ datePublished: "2099-01-01t09:00:00+02" }), "warning"), /in the future/);
+  assert.match(msgs(article({ datePublished: "2026-12-01t09:00:00z", dateModified: "2026-11-01T09:00:00+02" }), "warning"), /earlier than datePublished/);
 });
