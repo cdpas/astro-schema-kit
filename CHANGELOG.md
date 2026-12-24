@@ -3,7 +3,7 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
-## [0.2.0] - unreleased
+## [0.2.0] - 2026-12-24
 
 ### Added
 - Articles. An `articles` rule in `schema.config.json` (`{ "match": "/blog/*", "type": "BlogPosting", "author": "Jane Doe" }`) turns every matching page into an article, built from what the page shows: `og:title` or the title, `article:published_time` or the first `<time datetime>`, a `<time>` after "Last updated" as `dateModified`, `og:image`, and `<meta name="author">`. Pages without a date are skipped and listed in the build log. Hand-written articles are kept.
