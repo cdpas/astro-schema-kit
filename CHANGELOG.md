@@ -3,7 +3,7 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
-## [0.2.1] - unreleased
+## [0.2.1] - 2026-12-24
 
 ### Fixed
 - `init` on sites with a language prefix drafted `/en/**` and `/it/**`, so every dated page in a language (events, for example) became a BlogPosting. It now drafts one rule per blog folder (`/en/blog/*`, `/it/blog/*`), and year folders of one blog become `/blog/**`.
