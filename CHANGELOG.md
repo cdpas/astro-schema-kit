@@ -3,7 +3,7 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
-## [0.1.1] - unreleased
+## [0.1.1] - 2026-12-24
 
 ### Fixed
 - `npx astro add astro-schema-kit` works: the package root is now the Astro integration. Before, `astro add` wrote `import schemaKit from "astro-schema-kit"` and the build failed with '"." is not exported'. `astro-schema-kit/astro` keeps working.
