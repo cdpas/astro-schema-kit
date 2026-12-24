@@ -1,5 +1,6 @@
 // Articles: what a built page says about itself (title, dates, image, author), and which pages a rule covers.
 import type { Item } from "./config.js";
+import { isIsoDate } from "./rules.js";
 
 const decode = (s: string) =>
   s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&#x27;/gi, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
@@ -21,7 +22,12 @@ export function meta(html: string, key: string): string | undefined {
 export const absUrl = (u: string, site: string) =>
   /^https?:\/\//i.test(u) ? u : u.startsWith("//") ? "https:" + u : site.replace(/\/+$/, "") + (u.startsWith("/") ? u : "/" + u);
 
-const DATE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
+/** A date as pages write it, made ISO 8601: "2026-12-01 09:00" (valid in HTML) gets its "T". Anything else invalid is dropped. */
+function isoOf(v: string | undefined): string | undefined {
+  if (!v) return undefined;
+  const d = v.trim().replace(/^(\d{4}-\d{2}-\d{2})[ ](\d{2}:\d{2})/, "$1T$2");
+  return isIsoDate(d) ? d : undefined;
+}
 
 export interface ArticleFacts {
   ogType?: string;
@@ -45,14 +51,14 @@ export function articleFacts(html: string): ArticleFacts {
   if (author && !/^https?:\/\//i.test(author)) f.author = author;
   // <time datetime="...">: the first one is the publishing date; one after "updated" or "modified" is the modified date
   const body = html.slice(Math.max(0, html.search(/<body\b/i)));
-  const times = [...body.matchAll(/<time\b[^>]*\bdatetime\s*=\s*["']?([^"'\s>]+)[^>]*>/gi)]
-    .map((m) => ({ d: m[1]!, before: body.slice(Math.max(0, m.index! - 80), m.index!).replace(/<[^>]+>/g, " ") }))
-    .filter((t) => DATE.test(t.d));
+  const times = [...body.matchAll(/<time\b[^>]*\bdatetime\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>/gi)]
+    .map((m) => ({ d: isoOf(m[1] ?? m[2] ?? m[3]) ?? "", before: body.slice(Math.max(0, m.index! - 80), m.index!).replace(/<[^>]+>/g, " ") }))
+    .filter((t) => t.d);
   const updated = times.find((t) => /(updated|modified|aggiornat|ενημερ|actualiz|mis à jour|aktualisiert)[^.]*$/i.test(t.before));
-  const published = meta(html, "article:published_time") ?? times.find((t) => t !== updated)?.d;
-  const modified = meta(html, "article:modified_time") ?? updated?.d;
-  if (published && DATE.test(published)) f.published = published;
-  if (modified && DATE.test(modified)) f.modified = modified;
+  const published = isoOf(meta(html, "article:published_time")) ?? times.find((t) => t !== updated)?.d;
+  const modified = isoOf(meta(html, "article:modified_time")) ?? updated?.d;
+  if (published) f.published = published;
+  if (modified) f.modified = modified;
   return f;
 }
 

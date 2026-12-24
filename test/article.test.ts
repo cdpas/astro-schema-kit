@@ -148,3 +148,34 @@ test("init drafts an article rule for a folder of dated posts", () => {
   assert.ok(notes.some((n) => /2 pages under \/blog\/\* become a BlogPosting/.test(n)), notes.join("\n"));
   assert.ok(notes.some((n) => /articles already marked up.*\/blog\/hand\//.test(n)), notes.join("\n"));
 });
+
+test("dates: invalid <time> values are dropped before they reach the page; HTML's space form gets its T", () => {
+  for (const bad of ["2026-01-01T1:2", "2026-12-01T9", "2026-12-01T::", "2026-12-01T99:99", "2026-13-45", "2026-02-30"])
+    assert.equal(articleFacts(`<html><body><time datetime="${bad}">x</time></body></html>`).published, undefined, bad);
+  assert.equal(articleFacts(`<html><head><meta property="article:published_time" content="2026-02-30"></head><body></body></html>`).published, undefined);
+  assert.equal(articleFacts(`<html><body><time datetime="2026-12-01 09:00">x</time></body></html>`).published, "2026-12-01T09:00");
+  assert.equal(articleFacts(`<html><body><time datetime="2024-02-29">x</time></body></html>`).published, "2024-02-29");
+  // the check uses the same calendar test
+  assert.match(msgs(article({ datePublished: "2026-02-30" }), "error"), /not an ISO 8601 date/);
+  assert.match(msgs(article({ datePublished: "2026-12-01T25:00:00Z" }), "error"), /not an ISO 8601 date/);
+});
+
+test("init on sites with a language prefix or year folders: one rule per blog, nothing else under the language", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ask-a-"));
+  const w = (p: string, body: string) => { mkdirSync(join(dir, p), { recursive: true }); writeFileSync(join(dir, p, "index.html"), `<html><head><title>${p}</title></head><body>${body}</body></html>`); };
+  w("", "home");
+  for (const l of ["en", "it"]) {
+    w(l, "home");
+    w(`${l}/blog/a`, '<time datetime="2026-12-01">x</time>');
+    w(`${l}/blog/b`, '<time datetime="2026-12-02">x</time>');
+    w(`${l}/events/party`, '<time datetime="2026-12-30">event</time>'); // one dated page alone: not a blog
+  }
+  for (const y of ["2025", "2026"]) { w(`news/${y}/a`, `<time datetime="${y}-01-01">x</time>`); w(`news/${y}/b`, `<time datetime="${y}-02-01">x</time>`); }
+  const { config } = draft(dir, "https://example.com");
+  assert.deepEqual((config.articles ?? []).map((r) => r.match), ["/en/blog/*", "/it/blog/*", "/news/**"]);
+  // generating with it touches only the blog posts
+  generateSite(dir, config, "https://example.com");
+  assert.ok(!graphOf(dir, "en/events/party").some((n) => n.types.includes("BlogPosting")));
+  assert.ok(graphOf(dir, "it/blog/a").some((n) => n.types.includes("BlogPosting")));
+  assert.ok(graphOf(dir, "news/2025/a").some((n) => n.types.includes("BlogPosting")));
+});

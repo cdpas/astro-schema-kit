@@ -52,7 +52,16 @@ const ARTICLE_TYPES = new Set(["Article", "NewsArticle", "BlogPosting", "LiveBlo
 export const isArticleType = (t: string) => ARTICLE_TYPES.has(t) && t !== "SocialMediaPosting" && t !== "DiscussionForumPosting";
 
 const AVAILABILITY = new Set(["BackOrder", "Discontinued", "InStock", "InStoreOnly", "LimitedAvailability", "OnlineOnly", "OutOfStock", "PreOrder", "PreSale", "SoldOut", "MadeToOrder", "Reserved"]);
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+const ISO_DATE_SHAPE = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):?(\d{2}))?)?$/;
+/** An ISO 8601 date or date-time that exists on the calendar: "2026-12-24", "2026-12-24T09:30:00+02:00". */
+export function isIsoDate(v: string): boolean {
+  const m = ISO_DATE_SHAPE.exec(v);
+  if (!m) return false;
+  const [y, mo, d, h, mi, sec, zh, zm] = m.slice(1).map((x) => (x === undefined ? 0 : Number(x)));
+  const days = new Date(Date.UTC(y!, mo!, 0)).getUTCDate();
+  return mo! >= 1 && mo! <= 12 && d! >= 1 && d! <= days && h! <= 23 && mi! <= 59 && sec! <= 60 && zh! <= 14 && zm! <= 59;
+}
+const ISO_DATE = { test: isIsoDate };
 
 export interface Context {
   /** Page path relative to the site root, "/" for the home page. */

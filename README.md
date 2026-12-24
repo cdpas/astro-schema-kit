@@ -44,7 +44,7 @@ One tool covers the whole loop, at build time:
 
 | Step | What happens |
 | --- | --- |
-| **Draft** | `npx astro-schema-kit init` reads your built site and writes `schema.config.json`. It takes your name, logo and social profiles from the home page, products with their prices from product pages, and a rule for each folder of dated blog posts. If your pages already have an Organization, it's copied. Nothing is invented: what it can't find is listed for you to fill in. |
+| **Draft** | `npx astro-schema-kit init` reads your built site and writes `schema.config.json`. It takes your name, logo and social profiles from the home page, products with their prices from product pages, and a rule for each folder of dated blog posts (`/blog/*`, or `/en/blog/*` and `/it/blog/*` on a site with languages). If your pages already have an Organization, it's copied. Nothing is invented: what it can't find is listed for you to fill in. |
 | **Define once** | Your organization and site name live in that one file. Product pages link to the organization as their brand instead of repeating it. |
 | **Generate** | Breadcrumbs are built for every page from its URL and page titles, in any language. Blog posts become a `BlogPosting` from what each page already shows: title, dates, image and author. |
 | **Inject** | At the end of `astro build`, every page gets one JSON-LD block in its `<head>`. It's one line in `astro.config.mjs`. |
@@ -146,7 +146,7 @@ The home page gets your Organization and a WebSite item (the site name Google sh
 | `pages` | Items for single pages, by path. `/shop/a`, `/shop/a/` and `/shop/a.html` all match. If a path matches no built page, you get a warning, so a typo can't pass silently. |
 | `site` | Only if it differs from `site` in `astro.config.mjs`. |
 
-**Articles come from the page itself.** The headline is the `og:title` or the page title without your site name. The publishing date is `article:published_time`, or else the first `<time datetime>` on the page, which is what Astro's blog starter prints. A `<time>` after "Last updated" becomes `dateModified`. The image is the `og:image`, and the author is `<meta name="author">`. A page with no date and no `og:type` "article" is skipped and listed in the build log, so list pages and drafts don't become articles by accident.
+**Articles come from the page itself.** The headline is the `og:title`, else the page `<title>`, else the `<h1>`, without your site name. The publishing date is `article:published_time`, or else the first `<time datetime>` on the page, which is what Astro's blog starter prints. A `<time>` after "Last updated" becomes `dateModified`. The image is the `og:image`, and the author is `<meta name="author">`. A page with no date and no `og:type` "article" is skipped and listed in the build log, so list pages and drafts don't become articles by accident.
 
 Paths like `/logo.png` become full URLs. Products get your organization as their `brand`, and the page URL as their `url`, unless you set them.
 

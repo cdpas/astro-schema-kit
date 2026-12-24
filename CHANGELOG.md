@@ -3,6 +3,15 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - unreleased
+
+### Fixed
+- `init` on sites with a language prefix drafted `/en/**` and `/it/**`, so every dated page in a language (events, for example) became a BlogPosting. It now drafts one rule per blog folder (`/en/blog/*`, `/it/blog/*`), and year folders of one blog become `/blog/**`.
+- A malformed `<time datetime>` such as `2026-01-01T1:2` or `2026-02-30` was copied into the article and then stopped the build as an invalid date. Invalid dates on the page are now ignored. The check also rejects dates that don't exist on the calendar (month 13, 30 February, hour 25). `2026-12-01 09:00`, which HTML allows, becomes `2026-12-01T09:00`.
+
+### Changed
+- README: the headline falls back to the `<h1>` when the page has no `<title>`.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added
