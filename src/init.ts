@@ -136,7 +136,9 @@ export function draft(dir: string, site: string): InitReport {
     // date folders belong to the blog above them: /blog/2026/01/a -> /blog, with "**" so next year's posts match too
     const folders = segs.slice(0, -1);
     let keep = folders.length;
-    while (keep > 1 && /^\d{1,4}$/.test(folders[keep - 1]!)) keep--;
+    // trailing date folders: a year (19xx, 20xx), then optionally a month and a day
+    const year = folders.findIndex((x, i) => /^(19|20)\d{2}$/.test(x) && folders.slice(i + 1).every((y, j) => (j === 0 ? /^(0?[1-9]|1[0-2])$/ : /^(0?[1-9]|[12]\d|3[01])$/).test(y)) && folders.length - i <= 3);
+    if (year >= 0) keep = Math.max(year, 1); // a year at the top of the site keeps its own folder: /2026/**
     // never widen to a language root (/en/2026/a stays /en/2026/*): a language holds more than its blog
     if (keep < folders.length && keep === 1 && LANG.test(folders[0]!)) keep = folders.length;
     const key = "/" + folders.slice(0, keep).join("/");
@@ -147,6 +149,7 @@ export function draft(dir: string, site: string): InitReport {
     groups.set(key, g);
   }
   const merged = groups;
+  const rootYears = [...groups.keys()].filter((k) => /^\/(19|20)\d{2}(\/|$)/.test(k));
   const rules = [...merged].filter(([, g]) => g.routes.length >= 2).sort(([a], [b]) => a.localeCompare(b)).map(([folder, g]) => {
     const rule: ArticleRule = { match: `${folder}/${g.deep ? "**" : "*"}`, type: "BlogPosting" };
     const names = new Set(g.authors);
@@ -159,6 +162,8 @@ export function draft(dir: string, site: string): InitReport {
       notes.push(`articles: ${r.count} pages under ${r.rule.match} become a BlogPosting (headline, dates, image from each page).` +
         (r.rule.author ? "" : r.pageAuthors ? " Authors come from each page's <meta name=\"author\">." : ' Add "author" to the rule: none of these pages names one.'));
   }
+  if (rootYears.length && rules.some((r) => rootYears.some((k) => String(r.rule.match).startsWith(k + "/"))))
+    notes.push(`articles: your posts sit in year folders at the top of the site (${rootYears.join(", ")}), so each rule covers one year. Add a rule for each new year, e.g. { "match": "/${new Date().getFullYear() + 1}/**" }.`);
   if (handArticles.length) notes.push(`articles already marked up on their pages (kept as they are, and checked): ${handArticles.slice(0, 5).join(", ")}${handArticles.length > 5 ? ", ..." : ""}`);
   return { config: cfg, notes };
 }

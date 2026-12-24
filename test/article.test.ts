@@ -198,11 +198,18 @@ test("init: date folders belong to the blog above them, so next year's posts mat
   assert.deepEqual(rulesFor(["en/2026/a", "en/2026/b", "en/events/fair"]), ["/en/2026/*"]);
   assert.deepEqual(rulesFor(["pt-br/2026/a", "pt-br/2026/b"]), ["/pt-br/2026/*"]);
   assert.deepEqual(rulesFor(["en/blog/2026/a", "en/blog/2027/b"]), ["/en/blog/**"]);
+  assert.deepEqual(rulesFor(["blog/2026/12/24/a", "blog/2027/01/02/b"]), ["/blog/**"]); // year, month, day
+  // numbers that aren't dates stay folders of their own
+  assert.deepEqual(rulesFor(["projects/42/update-a", "projects/42/update-b", "stores/1001/news-a", "stores/1001/news-b"]), ["/projects/42/*", "/stores/1001/*"]);
+  assert.deepEqual(rulesFor(["blog/2026/13/a", "blog/2026/13/b"]), ["/blog/2026/13/*"]); // no month 13
+  // year folders at the top of the site: one rule per year, and init says to add the next one
+  assert.deepEqual(rulesFor(["2026/01/a", "2026/02/b"]), ["/2026/**"]);
 });
 
 test("ISO dates: lowercase t and z, hour-only offsets; offsets past +14:00 are not dates", () => {
-  for (const ok of ["2026-12-24t09:30:00z", "2026-12-24T09:30:00+02", "2026-12-24T09:30:00+0200", "2026-12-24T09:30:00-14:00", "2026-12-24T09:30:00+14:00"]) assert.ok(isIsoDate(ok), ok);
-  for (const bad of ["2026-12-24T09:30:00+14:59", "2026-12-24T09:30:00+15", "2026-12-24T09:30:00+02:60"]) assert.ok(!isIsoDate(bad), bad);
+  for (const ok of ["2026-12-24t09:30:00z", "2026-12-24T09:30:00+02", "2026-12-24T09:30:00+0200", "2026-12-24T09:30:00-12:00", "2026-12-24T09:30:00+14:00"]) assert.ok(isIsoDate(ok), ok);
+  for (const bad of ["2026-12-24T09:30:00+14:59", "2026-12-24T09:30:00+15", "2026-12-24T09:30:00+02:60", "2026-12-24T09:30:00-12:30", "2026-12-24T09:30:00-14:00"]) assert.ok(!isIsoDate(bad), bad);
+  assert.ok(isIsoDate("2026-12-24T09:30:00-12:00"));
 });
 
 test("dates in every accepted form are compared: future and earlier-than warnings work for t, z and +02", () => {
@@ -211,4 +218,11 @@ test("dates in every accepted form are compared: future and earlier-than warning
   assert.equal(timeOf("2026-12-24"), Date.UTC(2026, 11, 24));
   assert.match(msgs(article({ datePublished: "2099-01-01t09:00:00+02" }), "warning"), /in the future/);
   assert.match(msgs(article({ datePublished: "2026-12-01t09:00:00z", dateModified: "2026-11-01T09:00:00+02" }), "warning"), /earlier than datePublished/);
+});
+
+test("init: posts in year folders at the top of the site get a note to add next year's rule", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ask-a-"));
+  for (const p of ["", "2026/01/a", "2026/02/b"]) { mkdirSync(join(dir, p), { recursive: true }); writeFileSync(join(dir, p, "index.html"), `<html><head><title>x</title></head><body>${p ? '<time datetime="2026-01-05">x</time>' : ""}</body></html>`); }
+  const { notes } = draft(dir, "https://example.com");
+  assert.ok(notes.some((n) => /year folders at the top of the site \(\/2026\)/.test(n) && /Add a rule for each new year/.test(n)), notes.join("\n"));
 });
