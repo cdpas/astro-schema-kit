@@ -3,7 +3,7 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
-## [0.2.2] - unreleased
+## [0.2.2] - 2026-12-24
 
 ### Fixed
 - `init` with date folders: `/blog/2026/01/a` and `/blog/2026/02/b` got no rule, and a single year folder gave `/blog/2026/*`, which would miss next year's posts. Date folders now belong to the blog above them: both cases draft `/blog/**`. A year folder directly under a language folder (`/en/2026/a`) is not widened to the whole language. Only real dates count as date folders (a year 19xx/20xx, then optionally a month and a day): `/projects/42/update` keeps its own rule. When the year folders sit at the top of the site (`/2026/01/a`), init drafts `/2026/**` and adds a note to add a rule for each new year.
