@@ -53,24 +53,23 @@ One tool covers the whole loop, at build time:
 ## Quick start
 
 ```bash
-npm install astro-schema-kit
-npm run build                   # init reads your built pages
-npx astro-schema-kit init       # drafts schema.config.json: read it through
+npx astro add astro-schema-kit   # installs it and adds it to astro.config.mjs
+npm run build                    # the first build only reminds you there's no schema.config.json yet
+npx astro-schema-kit init        # drafts schema.config.json from your built pages: read it through
+npm run build                    # adds the structured data, then checks it
 ```
+
+Your `astro.config.mjs` needs `site`, because structured data uses full URLs. If you'd rather edit the config by hand:
 
 ```js
 // astro.config.mjs
 import { defineConfig } from "astro/config";
-import schemaKit from "astro-schema-kit/astro";
+import schemaKit from "astro-schema-kit";
 
 export default defineConfig({
-  site: "https://example.com",   // needed: structured data uses full URLs
+  site: "https://example.com",
   integrations: [schemaKit()],
 });
-```
-
-```bash
-npm run build                   # adds the structured data, then checks it
 ```
 
 That's it. From now on every build adds the data and checks it.

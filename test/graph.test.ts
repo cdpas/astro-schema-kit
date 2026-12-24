@@ -190,3 +190,11 @@ test("HTML fragments without a head are left alone; </HEAD> in capitals works", 
   assert.equal(inject(frag, [{ "@type": "Thing", name: "x" }]).html, frag);
   assert.ok(/data-astro-schema-kit[^]*<\/HEAD>/.test(inject("<HTML><HEAD><TITLE>x</TITLE></HEAD><BODY></BODY></HTML>", [{ "@type": "Thing", name: "x" }]).html));
 });
+
+test("npx astro add: the package root is the Astro integration", async () => {
+  const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+  assert.deepEqual(pkg.exports["."], pkg.exports["./astro"]);
+  const root = await import(new URL("../../" + pkg.exports["."].default, import.meta.url).href);
+  assert.equal(root.default, schemaKit);
+  assert.equal(root.default().name, "astro-schema-kit");
+});

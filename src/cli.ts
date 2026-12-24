@@ -54,7 +54,7 @@ export async function main(argv: string[], cwd = process.cwd(), out: Out = stdou
     writeFileSync(file, JSON.stringify(config, null, 2) + "\n");
     out.log(`Wrote ${CONFIG_FILE}. Read it through before your next build:`);
     for (const n of notes) out.log(`  - ${n}`);
-    out.log(`\nThen add the integration to astro.config.mjs:\n  import schemaKit from "astro-schema-kit/astro";\n  integrations: [schemaKit()]`);
+    out.log(`\nIf the integration isn't in astro.config.mjs yet:\n  npx astro add astro-schema-kit`);
     return 0;
   }
   out.log(`astro-schema-kit: structured data for Astro, checked against Google's rich-result rules.
