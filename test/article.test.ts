@@ -8,6 +8,7 @@ import { checkHtml, checkSite } from "../src/check.js";
 import { generateSite } from "../src/graph.js";
 import { extractBlocks, nodesOf } from "../src/extract.js";
 import { draft } from "../src/init.js";
+import { isIsoDate } from "../src/rules.js";
 
 const ctx = "https://schema.org";
 const here = mkdtempSync(join(tmpdir(), "ask-a-"));
@@ -178,4 +179,24 @@ test("init on sites with a language prefix or year folders: one rule per blog, n
   assert.ok(!graphOf(dir, "en/events/party").some((n) => n.types.includes("BlogPosting")));
   assert.ok(graphOf(dir, "it/blog/a").some((n) => n.types.includes("BlogPosting")));
   assert.ok(graphOf(dir, "news/2025/a").some((n) => n.types.includes("BlogPosting")));
+});
+
+test("init: date folders belong to the blog above them, so next year's posts match too", () => {
+  const rulesFor = (paths: string[]) => {
+    const dir = mkdtempSync(join(tmpdir(), "ask-a-"));
+    const w = (p: string, body: string) => { mkdirSync(join(dir, p), { recursive: true }); writeFileSync(join(dir, p, "index.html"), `<html><head><title>${p}</title></head><body>${body}</body></html>`); };
+    w("", "home");
+    for (const p of paths) w(p, '<time datetime="2026-01-05">x</time>');
+    return (draft(dir, "https://example.com").config.articles ?? []).map((r) => r.match);
+  };
+  assert.deepEqual(rulesFor(["blog/2026/01/a", "blog/2026/02/b"]), ["/blog/**"]); // one post per month
+  assert.deepEqual(rulesFor(["blog/2026/a", "blog/2026/b"]), ["/blog/**"]); // a single year so far
+  assert.deepEqual(rulesFor(["blog/a", "blog/2026/b"]), ["/blog/**"]);
+  assert.deepEqual(rulesFor(["blog/a", "blog/b"]), ["/blog/*"]);
+  assert.deepEqual(rulesFor(["2026/a", "2026/b"]), ["/2026/*"]); // a year at the site root is not widened to the whole site
+});
+
+test("ISO dates: lowercase t and z, hour-only offsets; offsets past +14:00 are not dates", () => {
+  for (const ok of ["2026-12-24t09:30:00z", "2026-12-24T09:30:00+02", "2026-12-24T09:30:00+0200", "2026-12-24T09:30:00-14:00", "2026-12-24T09:30:00+14:00"]) assert.ok(isIsoDate(ok), ok);
+  for (const bad of ["2026-12-24T09:30:00+14:59", "2026-12-24T09:30:00+15", "2026-12-24T09:30:00+02:60"]) assert.ok(!isIsoDate(bad), bad);
 });

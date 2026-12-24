@@ -121,7 +121,7 @@ export function draft(dir: string, site: string): InitReport {
   if (handProducts.length) notes.push(`products already marked up on their pages (kept as they are, and checked): ${handProducts.join(", ")}`);
   // Articles: folders where at least two pages show a date or say og:type "article".
   // Grouped by the folder each post sits in (/en/blog/a -> /en/blog), so a language prefix doesn't pull in the whole language.
-  const groups = new Map<string, { routes: string[]; authors: (string | undefined)[] }>();
+  const groups = new Map<string, { deep: boolean; routes: string[]; authors: (string | undefined)[] }>();
   const handArticles: string[] = [];
   for (const p of pages) {
     const r = routeOf(p.path);
@@ -130,29 +130,18 @@ export function draft(dir: string, site: string): InitReport {
     if (nodesOf(extractBlocks(p.html)).some((n) => n.types.some(isArticleType))) { handArticles.push(p.path); continue; }
     const f = articleFacts(p.html);
     if (!(f.published || f.ogType === "article")) continue;
-    const parent = "/" + segs.slice(0, -1).join("/");
-    const g = groups.get(parent) ?? { routes: [], authors: [] };
+    // date folders belong to the blog above them: /blog/2026/01/a -> /blog, with "**" so next year's posts match too
+    const folders = segs.slice(0, -1);
+    let keep = folders.length;
+    while (keep > 1 && /^\d{1,4}$/.test(folders[keep - 1]!)) keep--;
+    const key = "/" + folders.slice(0, keep).join("/");
+    const g = groups.get(key) ?? { deep: false, routes: [], authors: [] };
+    if (keep < folders.length) g.deep = true;
     g.routes.push(r);
     g.authors.push(f.author);
-    groups.set(parent, g);
+    groups.set(key, g);
   }
-  // Year subfolders of one blog (/blog/2025, /blog/2026) become /blog/**; never at the site root or a language root
-  const merged = new Map<string, { deep: boolean; routes: string[]; authors: (string | undefined)[] }>();
-  const byGrand = new Map<string, string[]>();
-  for (const parent of groups.keys()) {
-    const grand = parent.slice(0, parent.lastIndexOf("/")) || "/";
-    byGrand.set(grand, [...(byGrand.get(grand) ?? []), parent]);
-  }
-  for (const [parent, g] of groups) {
-    const grand = parent.slice(0, parent.lastIndexOf("/")) || "/";
-    const siblings = byGrand.get(grand)!;
-    const collapse = grand.split("/").filter(Boolean).length >= 1 && siblings.length >= 2 && !groups.has(grand) && siblings.every((x) => /^\/\d{4}$/.test(x.slice(grand.length)));
-    const key = collapse ? grand : parent;
-    const m = merged.get(key) ?? { deep: collapse, routes: [], authors: [] };
-    m.routes.push(...g.routes);
-    m.authors.push(...g.authors);
-    merged.set(key, m);
-  }
+  const merged = groups;
   const rules = [...merged].filter(([, g]) => g.routes.length >= 2).sort(([a], [b]) => a.localeCompare(b)).map(([folder, g]) => {
     const rule: ArticleRule = { match: `${folder}/${g.deep ? "**" : "*"}`, type: "BlogPosting" };
     const names = new Set(g.authors);

@@ -52,14 +52,14 @@ const ARTICLE_TYPES = new Set(["Article", "NewsArticle", "BlogPosting", "LiveBlo
 export const isArticleType = (t: string) => ARTICLE_TYPES.has(t) && t !== "SocialMediaPosting" && t !== "DiscussionForumPosting";
 
 const AVAILABILITY = new Set(["BackOrder", "Discontinued", "InStock", "InStoreOnly", "LimitedAvailability", "OnlineOnly", "OutOfStock", "PreOrder", "PreSale", "SoldOut", "MadeToOrder", "Reserved"]);
-const ISO_DATE_SHAPE = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):?(\d{2}))?)?$/;
+const ISO_DATE_SHAPE = /^(\d{4})-(\d{2})-(\d{2})(?:[Tt](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:[Zz]|[+-](\d{2})(?::?(\d{2}))?)?)?$/;
 /** An ISO 8601 date or date-time that exists on the calendar: "2026-12-24", "2026-12-24T09:30:00+02:00". */
 export function isIsoDate(v: string): boolean {
   const m = ISO_DATE_SHAPE.exec(v);
   if (!m) return false;
   const [y, mo, d, h, mi, sec, zh, zm] = m.slice(1).map((x) => (x === undefined ? 0 : Number(x)));
   const days = new Date(Date.UTC(y!, mo!, 0)).getUTCDate();
-  return mo! >= 1 && mo! <= 12 && d! >= 1 && d! <= days && h! <= 23 && mi! <= 59 && sec! <= 60 && zh! <= 14 && zm! <= 59;
+  return mo! >= 1 && mo! <= 12 && d! >= 1 && d! <= days && h! <= 23 && mi! <= 59 && sec! <= 60 && zm! <= 59 && zh! * 60 + zm! <= 14 * 60;
 }
 const ISO_DATE = { test: isIsoDate };
 
@@ -155,7 +155,7 @@ function checkArticle(o: JsonObject, add: Add, ctx: Context) {
     const d = str(o[k]);
     if (o[k] === undefined) continue;
     if (!d || !ISO_DATE.test(d)) { add("error", k, `${k} "${String(o[k])}" is not an ISO 8601 date (e.g. "2026-12-24" or "2026-12-24T09:30:00+02:00")`, doc); continue; }
-    if (/T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(d)) add("warning", k, `${k} "${d}" has a time but no time zone: Google assumes its own (add e.g. "+02:00" or "Z")`, doc);
+    if (/T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/i.test(d)) add("warning", k, `${k} "${d}" has a time but no time zone: Google assumes its own (add e.g. "+02:00" or "Z")`, doc);
     dates[k] = new Date(/T/.test(d) ? d : d + "T00:00:00Z").getTime();
   }
   if (o["datePublished"] === undefined) add("warning", "datePublished", "Article has no datePublished: Google guesses the date from the page", doc);
